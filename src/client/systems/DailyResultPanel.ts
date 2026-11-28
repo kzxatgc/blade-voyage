@@ -1,10 +1,11 @@
 import * as Phaser from 'phaser';
-import { RENDER_DEPTH } from '../../shared/constants';
+import { RENDER_DEPTH } from '../../shared/constants.ts';
+import { BACKEND_CONFIG } from '../../shared/backendConfig.ts';
 import {
   calculateDailyChallengeScore,
   formatDailyChallengeTime,
-} from '../../shared/dailyRun';
-import type { DailyChallengeRunMetrics } from '../../shared/types';
+} from '../../shared/dailyRun.ts';
+import type { DailyChallengeRunMetrics } from '../../shared/types.ts';
 
 const PANEL_WIDTH_CSS = 400;
 const PANEL_HEIGHT_CSS = 300;
@@ -106,7 +107,8 @@ export class DailyResultPanel {
       .setOrigin(0.5);
     this.statusLabel = scene.add
       .bitmapText(0, 0, 'touch-settings-font', 'SAVING...', 11)
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setVisible(BACKEND_CONFIG.ENABLE_REDIS_PERSISTENCE);
     this.homeLeft = scene.add.image(0, 0, 'daily-button-left');
     this.homeMiddle = scene.add.image(0, 0, 'daily-button-middle');
     this.homeRight = scene.add.image(0, 0, 'daily-button-right');
@@ -153,6 +155,11 @@ export class DailyResultPanel {
   }
 
   private async submit(metrics: DailyChallengeRunMetrics): Promise<void> {
+    if (!BACKEND_CONFIG.ENABLE_REDIS_PERSISTENCE) {
+      this.statusLabel.setVisible(false);
+      return;
+    }
+
     try {
       if (this.actions.submitResult) {
         const result = await this.actions.submitResult(metrics);
@@ -273,7 +280,8 @@ export class DailyResultPanel {
       .setFontSize(Math.max(1, 10 * uiScale));
     this.statusLabel
       .setPosition(0, 58 * uiScale)
-      .setFontSize(Math.max(1, 11 * uiScale));
+      .setFontSize(Math.max(1, 11 * uiScale))
+      .setVisible(BACKEND_CONFIG.ENABLE_REDIS_PERSISTENCE);
 
     this.homeLeft
       .setPosition(-homeWidth / 2 + edgeWidth / 2, buttonY)
