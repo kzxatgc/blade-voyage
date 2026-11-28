@@ -1,20 +1,52 @@
 import * as Phaser from 'phaser';
 import { RENDER_DEPTH } from '../../shared/constants.ts';
 import { BACKEND_CONFIG } from '../../shared/backendConfig.ts';
-import {
-  calculateDailyChallengeScore,
-  formatDailyChallengeTime,
-} from '../../shared/dailyRun.ts';
+import type { DailyLeaderboardEntry } from '../../shared/api.ts';
 import type { DailyChallengeRunMetrics } from '../../shared/types.ts';
 
 const PANEL_WIDTH_CSS = 400;
 const PANEL_HEIGHT_CSS = 300;
 const PANEL_MARGIN_CSS = 18;
-const HOME_BUTTON_WIDTH_CSS = 184;
-const HOME_BUTTON_HEIGHT_CSS = 50;
+const HOME_BUTTON_SIZE_CSS = 32;
+const LEADERBOARD_ROW_COUNT = 5;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseLeaderboardEntries(value: unknown): DailyLeaderboardEntry[] {
+  if (
+    !isRecord(value) ||
+    value.type !== 'daily-leaderboard' ||
+    !Array.isArray(value.entries)
+  ) {
+    throw new Error('Invalid leaderboard response format');
+  }
+
+  const entries: DailyLeaderboardEntry[] = [];
+  for (const entry of value.entries) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.rank !== 'number' ||
+      !Number.isSafeInteger(entry.rank) ||
+      typeof entry.name !== 'string' ||
+      typeof entry.score !== 'number' ||
+      !Number.isFinite(entry.score) ||
+      typeof entry.streak !== 'number' ||
+      !Number.isSafeInteger(entry.streak)
+    ) {
+      throw new Error('Invalid leaderboard entry format');
+    }
+
+    entries.push({
+      rank: entry.rank,
+      name: entry.name,
+      score: entry.score,
+      streak: entry.streak,
+    });
+  }
+
+  return entries;
 }
 
 export type DailyResultPanelActions = {
@@ -30,17 +62,11 @@ export class DailyResultPanel {
   private readonly backdrop: Phaser.GameObjects.Rectangle;
   private readonly root: Phaser.GameObjects.Container;
   private readonly panelImage: Phaser.GameObjects.Image;
-  private readonly title: Phaser.GameObjects.BitmapText;
-  private readonly scoreLabel: Phaser.GameObjects.BitmapText;
-  private readonly scoreValue: Phaser.GameObjects.BitmapText;
-  private readonly timeLabel: Phaser.GameObjects.BitmapText;
-  private readonly retriesLabel: Phaser.GameObjects.BitmapText;
-  private readonly breakdownLabel: Phaser.GameObjects.BitmapText;
-  private readonly statusLabel: Phaser.GameObjects.BitmapText;
-  private readonly homeLeft: Phaser.GameObjects.Image;
-  private readonly homeMiddle: Phaser.GameObjects.Image;
-  private readonly homeRight: Phaser.GameObjects.Image;
-  private readonly homeText: Phaser.GameObjects.BitmapText;
+  private readonly title: Phaser.GameObjects.Text;
+  private readonly tableHeader: Phaser.GameObjects.Text;
+  private readonly leaderboardRows: Phaser.GameObjects.Text[];
+  private readonly statusLabel: Phaser.GameObjects.Text;
+  private readonly homeButton: Phaser.GameObjects.Image;
   private readonly homeHitTarget: Phaser.GameObjects.Rectangle;
   private destroyed = false;
   private activated = false;
@@ -59,7 +85,14 @@ export class DailyResultPanel {
     metrics: DailyChallengeRunMetrics,
     private readonly actions: DailyResultPanelActions
   ) {
-    const score = calculateDailyChallengeScore(metrics);
+    const textStyle: Phaser.Types.GameObjects.Text.TextStyle = {
+      fontFamily: '"Press Start 2P", monospace',
+      color: '#e5a078',
+      stroke: '#34202b',
+      strokeThickness: 2,
+      align: 'center',
+    };
+
     this.backdrop = scene.add
       .rectangle(0, 0, 1, 1, 0x17121c, 0.78)
       .setOrigin(0.5)
@@ -68,53 +101,26 @@ export class DailyResultPanel {
 
     this.panelImage = scene.add.image(0, 0, 'touch-settings-panel');
     this.title = scene.add
-      .bitmapText(0, 0, 'touch-settings-font', 'DAILY COMPLETE', 18)
+      .text(0, 0, 'DAILY COMPLETE', { ...textStyle, fontSize: '12px' })
       .setOrigin(0.5);
-    this.scoreLabel = scene.add
-      .bitmapText(0, 0, 'touch-settings-font', 'SCORE', 12)
+    this.tableHeader = scene.add
+      .text(0, 0, 'RANK  NAME       SCORE STREAK', {
+        ...textStyle,
+        fontSize: '6px',
+        color: '#f2c284',
+      })
       .setOrigin(0.5);
-    this.scoreValue = scene.add
-      .bitmapText(0, 0, 'touch-settings-font', String(score.total), 34)
-      .setOrigin(0.5);
-    this.timeLabel = scene.add
-      .bitmapText(
-        0,
-        0,
-        'touch-settings-font',
-        `TIME  ${formatDailyChallengeTime(metrics.activePlayTimeMs)}`,
-        14
-      )
-      .setOrigin(0.5);
-    this.retriesLabel = scene.add
-      .bitmapText(
-        0,
-        0,
-        'touch-settings-font',
-        `RETRIES  ${metrics.retries}`,
-        14
-      )
-      .setOrigin(0.5);
-    const timeFactorPercent = Math.round(score.timeMultiplier * 100);
-    const retryFactorPercent = Math.round(score.retryMultiplier * 100);
-    this.breakdownLabel = scene.add
-      .bitmapText(
-        0,
-        0,
-        'touch-settings-font',
-        `TIME ${timeFactorPercent}PCT  RETRIES ${retryFactorPercent}PCT`,
-        10
-      )
-      .setOrigin(0.5);
+    this.leaderboardRows = Array.from({ length: LEADERBOARD_ROW_COUNT }, () =>
+      scene.add
+        .text(0, 0, '', { ...textStyle, fontSize: '6px' })
+        .setOrigin(0.5)
+        .setVisible(false)
+    );
     this.statusLabel = scene.add
-      .bitmapText(0, 0, 'touch-settings-font', 'SAVING...', 11)
+      .text(0, 0, 'SAVING...', { ...textStyle, fontSize: '7px' })
       .setOrigin(0.5)
       .setVisible(BACKEND_CONFIG.ENABLE_REDIS_PERSISTENCE);
-    this.homeLeft = scene.add.image(0, 0, 'daily-button-left');
-    this.homeMiddle = scene.add.image(0, 0, 'daily-button-middle');
-    this.homeRight = scene.add.image(0, 0, 'daily-button-right');
-    this.homeText = scene.add
-      .bitmapText(0, 0, 'touch-settings-font', 'HOME', 16)
-      .setOrigin(0.5);
+    this.homeButton = scene.add.image(0, 0, 'touch-settings-home');
     this.homeHitTarget = scene.add
       .rectangle(0, 0, 1, 1, 0xffffff, 0.001)
       .setInteractive({ useHandCursor: true });
@@ -124,16 +130,10 @@ export class DailyResultPanel {
       .container(0, 0, [
         this.panelImage,
         this.title,
-        this.scoreLabel,
-        this.scoreValue,
-        this.timeLabel,
-        this.retriesLabel,
-        this.breakdownLabel,
+        this.tableHeader,
+        ...this.leaderboardRows,
         this.statusLabel,
-        this.homeLeft,
-        this.homeMiddle,
-        this.homeRight,
-        this.homeText,
+        this.homeButton,
         this.homeHitTarget,
       ])
       .setScrollFactor(0)
@@ -143,6 +143,24 @@ export class DailyResultPanel {
     scene.input.keyboard?.on('keydown', this.handleKeyboard);
     scene.events.once('shutdown', this.destroy, this);
     this.layout();
+    void scene.game.canvas.ownerDocument.fonts
+      .load('8px "Press Start 2P"')
+      .then(() => {
+        if (this.destroyed) {
+          return;
+        }
+
+        [
+          this.title,
+          this.tableHeader,
+          ...this.leaderboardRows,
+          this.statusLabel,
+        ].forEach((label) => label.setText(label.text));
+      })
+      .catch((error: unknown) => {
+        console.warn('Failed to load the leaderboard font.', error);
+      });
+
     this.root.setAlpha(0);
     scene.tweens.add({
       targets: this.root,
@@ -156,61 +174,83 @@ export class DailyResultPanel {
 
   private async submit(metrics: DailyChallengeRunMetrics): Promise<void> {
     if (!BACKEND_CONFIG.ENABLE_REDIS_PERSISTENCE) {
-      this.statusLabel.setVisible(false);
+      this.showMessage('LEADERBOARD OFFLINE');
       return;
     }
 
     try {
       if (this.actions.submitResult) {
-        const result = await this.actions.submitResult(metrics);
-        if (this.destroyed) {
-          return;
+        await this.actions.submitResult(metrics);
+      } else {
+        const response = await fetch('/api/daily/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            activePlayTimeMs: metrics.activePlayTimeMs,
+            retries: metrics.retries,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
         }
-        const streakText =
-          result.streak === 1 ? '1 DAY' : `${result.streak} DAYS`;
-        const prefix = result.isNewBest ? 'NEW BEST' : 'SAVED';
-        this.statusLabel.setText(`${prefix}  STREAK ${streakText}`);
+
+        const data: unknown = await response.json();
+        if (!isRecord(data) || data.type !== 'daily-submit') {
+          throw new Error('Invalid daily submission response format');
+        }
+      }
+
+      if (this.destroyed) {
         return;
       }
-
-      const response = await fetch('/api/daily/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          activePlayTimeMs: metrics.activePlayTimeMs,
-          retries: metrics.retries,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      const data: unknown = await response.json();
-      if (
-        isRecord(data) &&
-        data.type === 'daily-submit' &&
-        isRecord(data.stats) &&
-        typeof data.stats.streak === 'number'
-      ) {
-        if (this.destroyed) {
-          return;
-        }
-        const streak = data.stats.streak;
-        const streakText = streak === 1 ? '1 DAY' : `${streak} DAYS`;
-        const prefix = data.isNewBest === true ? 'NEW BEST' : 'SAVED';
-        this.statusLabel.setText(`${prefix}  STREAK ${streakText}`);
-        return;
-      }
-
-      throw new Error('Invalid response format');
+      this.statusLabel.setText('LOADING LEADERBOARD...');
+      await this.loadLeaderboard();
     } catch (error) {
       if (this.destroyed) {
         return;
       }
-      console.warn('Failed to save daily challenge result.', error);
-      this.statusLabel.setText('SAVE FAILED (OFFLINE)');
+      console.warn('Failed to save or load daily leaderboard.', error);
+      this.showMessage('LEADERBOARD FAILED');
     }
+  }
+
+  private async loadLeaderboard(): Promise<void> {
+    const response = await fetch('/api/daily/leaderboard');
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const data: unknown = await response.json();
+    const entries = parseLeaderboardEntries(data);
+    if (this.destroyed) {
+      return;
+    }
+
+    this.leaderboardRows.forEach((row, index) => {
+      const entry = entries[index];
+      if (!entry) {
+        row.setVisible(false);
+        return;
+      }
+
+      const name = entry.name.slice(0, 10).toUpperCase().padEnd(10);
+      const rank = String(entry.rank).padStart(2);
+      const score = String(entry.score).padStart(6);
+      const streak = `${String(entry.streak).padStart(3)}D`;
+      row.setText(`${rank}  ${name} ${score} ${streak}`).setVisible(true);
+    });
+
+    if (entries.length === 0) {
+      this.showMessage('NO SCORES YET');
+    } else {
+      this.statusLabel.setVisible(false);
+    }
+  }
+
+  private showMessage(message: string): void {
+    this.leaderboardRows.forEach((row) => row.setVisible(false));
+    this.statusLabel.setText(message).setVisible(true);
   }
 
   destroy(): void {
@@ -246,13 +286,6 @@ export class DailyResultPanel {
     const zoom = this.scene.cameras.main.zoom;
     const panelWidth = PANEL_WIDTH_CSS * uiScale;
     const panelHeight = PANEL_HEIGHT_CSS * uiScale;
-    const homeWidth = Math.min(
-      HOME_BUTTON_WIDTH_CSS * uiScale,
-      panelWidth * 0.62
-    );
-    const homeHeight = HOME_BUTTON_HEIGHT_CSS * uiScale;
-    const edgeWidth = Math.min(homeHeight, homeWidth / 3);
-    const buttonY = panelHeight / 2 - 38 * uiScale;
 
     this.backdrop
       .setPosition(width / 2, height / 2)
@@ -262,42 +295,29 @@ export class DailyResultPanel {
     this.panelImage.setPosition(0, 0).setDisplaySize(panelWidth, panelHeight);
     this.title
       .setPosition(0, -104 * uiScale)
-      .setFontSize(Math.max(1, 18 * uiScale));
-    this.scoreLabel
-      .setPosition(0, -74 * uiScale)
       .setFontSize(Math.max(1, 12 * uiScale));
-    this.scoreValue
-      .setPosition(0, -42 * uiScale)
-      .setFontSize(Math.max(1, 32 * uiScale));
-    this.timeLabel
-      .setPosition(0, -5 * uiScale)
-      .setFontSize(Math.max(1, 13 * uiScale));
-    this.retriesLabel
-      .setPosition(0, 16 * uiScale)
-      .setFontSize(Math.max(1, 13 * uiScale));
-    this.breakdownLabel
-      .setPosition(0, 38 * uiScale)
-      .setFontSize(Math.max(1, 10 * uiScale));
+    this.tableHeader
+      .setPosition(0, -70 * uiScale)
+      .setFontSize(Math.max(1, 6 * uiScale));
+    this.leaderboardRows.forEach((row, index) => {
+      row
+        .setPosition(0, (-46 + index * 21) * uiScale)
+        .setFontSize(Math.max(1, 6 * uiScale));
+    });
     this.statusLabel
-      .setPosition(0, 58 * uiScale)
-      .setFontSize(Math.max(1, 11 * uiScale))
-      .setVisible(BACKEND_CONFIG.ENABLE_REDIS_PERSISTENCE);
+      .setPosition(0, 82 * uiScale)
+      .setFontSize(Math.max(1, 7 * uiScale));
 
-    this.homeLeft
-      .setPosition(-homeWidth / 2 + edgeWidth / 2, buttonY)
-      .setDisplaySize(edgeWidth, homeHeight);
-    this.homeMiddle
-      .setPosition(0, buttonY)
-      .setDisplaySize(homeWidth - edgeWidth * 2, homeHeight);
-    this.homeRight
-      .setPosition(homeWidth / 2 - edgeWidth / 2, buttonY)
-      .setDisplaySize(edgeWidth, homeHeight);
-    this.homeText
-      .setPosition(0, buttonY)
-      .setFontSize(Math.max(1, 16 * uiScale));
+    const homeY = panelHeight / 2 - 25 * uiScale;
+    this.homeButton
+      .setPosition(0, homeY)
+      .setDisplaySize(
+        HOME_BUTTON_SIZE_CSS * uiScale,
+        HOME_BUTTON_SIZE_CSS * uiScale
+      );
     this.homeHitTarget
-      .setPosition(0, buttonY)
-      .setSize(homeWidth, homeHeight)
+      .setPosition(0, homeY)
+      .setSize(52 * uiScale, 44 * uiScale)
       .setInteractive({ useHandCursor: true });
   };
 

@@ -12,15 +12,33 @@ import {
 } from '../../shared/dailyRun.ts';
 import type {
   DailyErrorResponse,
+  DailyLeaderboardEntry,
+  DailyLeaderboardResponse,
   DailyPlayerResult,
   DailyPlayerStats,
   DailyStatusResponse,
   DailySubmitResponse,
 } from '../../shared/api.ts';
 
+const MAX_DAILY_CHALLENGE_SCORE = 100_000;
+const LEADERBOARD_STREAK_FACTOR = 90_000_000_000;
+const LEADERBOARD_STREAK_LIMIT = LEADERBOARD_STREAK_FACTOR - 1;
+const LEADERBOARD_KEY_PREFIX = 'daily_leaderboard_v2';
+const LEADERBOARD_ENTRY_LIMIT = 5;
+
 export type RedisLike = {
   get: (key: string) => Promise<string | null | undefined>;
   set: (key: string, value: string) => Promise<unknown>;
+  zAdd: (
+    key: string,
+    ...members: { member: string; score: number }[]
+  ) => Promise<unknown>;
+  zRange: (
+    key: string,
+    start: number,
+    stop: number,
+    options: { by: 'rank'; reverse?: boolean }
+  ) => Promise<{ member: string; score: number }[]>;
 };
 
 export type RedditLike = {
@@ -115,6 +133,42 @@ function parseDailyPlayerStats(
   return defaultStats;
 }
 
+function encodeLeaderboardScore(score: number, streak: number): number {
+  if (
+    !Number.isSafeInteger(score) ||
+    score < 0 ||
+    score > MAX_DAILY_CHALLENGE_SCORE ||
+    !Number.isSafeInteger(streak) ||
+    streak < 0 ||
+    streak > LEADERBOARD_STREAK_LIMIT
+  ) {
+    throw new RangeError('Daily leaderboard score or streak is out of range.');
+  }
+
+  return score * LEADERBOARD_STREAK_FACTOR + streak;
+}
+
+function parseDailyLeaderboardEntry(
+  name: string,
+  compositeScore: number,
+  rank: number
+): DailyLeaderboardEntry | null {
+  if (!Number.isSafeInteger(compositeScore) || compositeScore < 0) {
+    return null;
+  }
+
+  const score = Math.floor(compositeScore / LEADERBOARD_STREAK_FACTOR);
+  const streak = compositeScore % LEADERBOARD_STREAK_FACTOR;
+  if (
+    score > MAX_DAILY_CHALLENGE_SCORE ||
+    streak > LEADERBOARD_STREAK_LIMIT
+  ) {
+    return null;
+  }
+
+  return { rank, name, score, streak };
+}
+
 export function createDailyApi(customDeps?: DailyApiDependencies): Hono {
   const deps: DailyApiDependencies = customDeps ?? {
     redis: devvitRedis,
@@ -124,6 +178,55 @@ export function createDailyApi(customDeps?: DailyApiDependencies): Hono {
   };
 
   const router = new Hono();
+
+  router.get('/leaderboard', async (c) => {
+    const { postId } = deps.getContext();
+    if (!postId) {
+      return c.json<DailyErrorResponse>(
+        {
+          status: 'error',
+          message: 'postId is required but missing from context',
+        },
+        400
+      );
+    }
+
+    try {
+      const now = deps.getCurrentDate ? deps.getCurrentDate() : new Date();
+      const challengeDate = getUtcDateString(now);
+      const leaderboardKey =
+        `${LEADERBOARD_KEY_PREFIX}:${postId}:${challengeDate}`;
+      const rankedMembers = await deps.redis.zRange(
+        leaderboardKey,
+        0,
+        LEADERBOARD_ENTRY_LIMIT - 1,
+        { by: 'rank', reverse: true }
+      );
+      const entries: DailyLeaderboardEntry[] = rankedMembers.flatMap(
+        ({ member, score }, index) => {
+          const entry = parseDailyLeaderboardEntry(member, score, index + 1);
+          return entry ? [entry] : [];
+        }
+      );
+
+      return c.json<DailyLeaderboardResponse>({
+        type: 'daily-leaderboard',
+        postId,
+        challengeDate,
+        entries,
+      });
+    } catch (error) {
+      console.error(`Daily API Leaderboard Error for post ${postId}:`, error);
+      let errorMessage = 'Failed to load daily leaderboard';
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      return c.json<DailyErrorResponse>(
+        { status: 'error', message: errorMessage },
+        500
+      );
+    }
+  });
 
   router.get('/status', async (c) => {
     const { postId } = deps.getContext();
@@ -248,6 +351,8 @@ export function createDailyApi(customDeps?: DailyApiDependencies): Hono {
 
       const dailyResultKey = `daily:${postId}:${username}:${serverUtcDate}`;
       const statsKey = `daily_stats:${postId}:${username}`;
+      const leaderboardKey =
+        `${LEADERBOARD_KEY_PREFIX}:${postId}:${serverUtcDate}`;
 
       const [rawExistingResult, rawExistingStats] = await Promise.all([
         deps.redis.get(dailyResultKey),
@@ -298,6 +403,13 @@ export function createDailyApi(customDeps?: DailyApiDependencies): Hono {
       await Promise.all([
         deps.redis.set(dailyResultKey, JSON.stringify(effectiveResult)),
         deps.redis.set(statsKey, JSON.stringify(updatedStats)),
+        deps.redis.zAdd(leaderboardKey, {
+          member: username,
+          score: encodeLeaderboardScore(
+            effectiveResult.score,
+            updatedStats.streak
+          ),
+        }),
       ]);
 
       return c.json<DailySubmitResponse>({

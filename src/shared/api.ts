@@ -59,6 +59,20 @@ export type DailySubmitResponse = {
   isNewBest: boolean;
 };
 
+export type DailyLeaderboardEntry = {
+  rank: number;
+  name: string;
+  score: number;
+  streak: number;
+};
+
+export type DailyLeaderboardResponse = {
+  type: 'daily-leaderboard';
+  postId: string;
+  challengeDate: string;
+  entries: DailyLeaderboardEntry[];
+};
+
 export type DailyErrorResponse = {
   status: 'error';
   message: string;

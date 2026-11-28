@@ -1,7 +1,7 @@
 # Daily Challenge Scoring
 
-This document defines the daily challenge score calculation and the intended
-tie-break order for a future leaderboard.
+This document defines daily challenge scoring and the live leaderboard ranking
+policy.
 
 ## Score calculation
 
@@ -22,8 +22,8 @@ score = round(100000 * timeMultiplier * retryMultiplier)
 - Time and retry metrics carry across automatic death restarts.
 - The time factor halves every 120 active seconds. The retry factor is 0.8 per
   retry, so retries compound: one retry gives 80%; two give 64%.
-- The result panel displays the rounded score, completion time, retry count,
-  and time and retry factors as percentages.
+- The completion panel shows the five highest-ranked daily results, with each
+  player's rank, name, score, and current streak.
 
 For example, a 30,000 ms clear with one retry has factors of about 84% and 80%:
 
@@ -32,23 +32,17 @@ round(100000 * 0.8409 * 0.8) = 67272
 ```
 
 The 120-second time half-life and 0.8 retry factor are initial tuning values.
-Revisit them after playtesting while keeping the formula and breakdown visible.
+Revisit them after playtesting while keeping the formula documented.
 This model uses no linear time or retry deductions.
 
-## Tie-breaking
+## Leaderboard ranking
 
-When a leaderboard is implemented, compare results in this order:
+Rank entries in this order:
 
 1. Higher rounded score ranks first.
-2. If scores match, lower exact `activePlayTimeMs` ranks first. Use the
-   millisecond value, not the rounded time displayed in the result panel.
-3. If score and time match, fewer retries ranks first.
-4. If all three values match, entries share a rank. Use competition ranking,
-   so the next rank skips (for example, `1, 1, 3`). Do not use username or
-   submission order to split an exact tie.
-
-This is the intended future leaderboard policy. The current completion panel
-shows a personal result and does not rank players or resolve leaderboard ties.
+2. If scores match, the player with the longer current streak ranks first.
+3. If both score and streak match, Redis orders usernames in reverse
+   lexicographical order. Ranks are sequential.
 
 ## Design references
 

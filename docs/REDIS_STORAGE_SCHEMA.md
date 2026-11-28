@@ -116,6 +116,32 @@ When a valid completion is submitted on server date `todayUtc`:
 
 ---
 
+### Record 3: Daily Leaderboard
+
+Stores one entry per player for the current challenge date, scoped to a Reddit
+post.
+
+- **Key Format**: `daily_leaderboard_v2:${postId}:${challengeDate}`
+- **Example**: `daily_leaderboard_v2:t3_1h8xyz:2026-11-28`
+- **Redis Type**: Sorted set.
+- **Member**: Reddit username.
+- **Score**: Packed daily score and streak:
+
+```text
+packedScore = dailyScore * 90,000,000,000 + streak
+```
+
+Daily scores are at most 100,000, and the factor leaves room for streaks up to
+89,999,999,999 while keeping the packed value below JavaScript's maximum safe
+integer. The server reads only the five highest sorted-set entries, then
+decodes the score and streak using division and remainder. `ZADD` replaces the
+existing member when a player improves their result.
+
+The `v2` key avoids a Redis type conflict with the earlier hash-based
+leaderboard key.
+
+---
+
 ## 3. Server Endpoints Contract
 
 ### `GET /api/daily/status`
@@ -174,6 +200,23 @@ Submits raw metrics from a completed daily run.
   - Non-integer or negative `retries`.
   - Mismatched `challengeDate` (e.g. client submitted with yesterday's or tomorrow's date).
 
+### `GET /api/daily/leaderboard`
+
+Returns today's post-scoped leaderboard, sorted by score and then streak.
+
+- **Response (200 OK)**:
+
+```json
+{
+  "type": "daily-leaderboard",
+  "postId": "t3_1h8xyz",
+  "challengeDate": "2026-11-28",
+  "entries": [
+    { "rank": 1, "name": "sailor_bob", "score": 84090, "streak": 3 }
+  ]
+}
+```
+
 ---
 
 ## 4. Security & Trust Model
@@ -184,16 +227,6 @@ Submits raw metrics from a completed daily run.
 2. **Server-Enforced Identity**:
    - Username and Post ID are retrieved exclusively from Devvit server context (`reddit.getCurrentUsername()` and `context.postId`), preventing identity spoofing.
 3. **Graceful Degrade**:
-   - If Redis is temporarily unreachable (e.g. 500 error), the client UI indicates `SAVE FAILED (OFFLINE)`. The player is never blocked from reviewing their score or navigating back to the menu.
-
----
-
-## 5. Future Leaderboard Extensibility
-
-When a public leaderboard is added in the future:
-
-- Redis Sorted Sets can be introduced:
-  - Key: `daily_leaderboard:${postId}:${challengeDate}`
-  - Score: Packed composite integer (e.g. `score * 1e9 + (maxTime - activePlayTimeMs)`).
-  - Member: `username`.
-- The existing JSON records documented above will serve as the detailed backing records for player profiles.
+   - If Redis is temporarily unreachable (e.g. 500 error), the client UI
+     indicates that the leaderboard failed to load. The player can still
+     navigate back to the menu.
