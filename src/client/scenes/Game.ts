@@ -46,7 +46,15 @@ import { Tilemap } from '../systems/Tilemap';
 import { Enemy, spawnEntities } from '../systems/Spawner';
 import { Animation } from '../utils/Animation';
 import { DEBUG_CONFIG } from '../../shared/debug';
-import type { EntityRect } from '../../shared/types';
+import {
+  addDailyChallengePlayTime,
+  incrementDailyChallengeRetries,
+  isDailyChallengeRunMetrics,
+} from '../../shared/dailyRun';
+import type {
+  DailyChallengeRunMetrics,
+  EntityRect,
+} from '../../shared/types';
 import { SoundSystem } from '../systems/Audio';
 import { TouchControls } from '../systems/TouchControls';
 import {
@@ -204,6 +212,10 @@ export class Game extends Phaser.Scene {
   }[] = [];
   private selectedLevelNumber = 1;
   private isDailyChallenge = false;
+  private dailyRunMetrics: DailyChallengeRunMetrics = {
+    activePlayTimeMs: 0,
+    retries: 0,
+  };
   private levelTransitionScheduled = false;
   private levelTransitionTimer: Phaser.Time.TimerEvent | undefined;
   private swordKickQuestionMarkTimer: Phaser.Time.TimerEvent | undefined;
@@ -487,6 +499,7 @@ export class Game extends Phaser.Scene {
     this.settingsPaused = false;
     this.tickAccumulator = 0;
     this.isDailyChallenge = false;
+    this.dailyRunMetrics = { activePlayTimeMs: 0, retries: 0 };
     this.openIrisOnStart =
       typeof data === 'object' &&
       data !== null &&
@@ -500,6 +513,12 @@ export class Game extends Phaser.Scene {
     ) {
       this.selectedLevelNumber = 1;
       this.isDailyChallenge = true;
+      if ('dailyRunMetrics' in data) {
+        if (!isDailyChallengeRunMetrics(data.dailyRunMetrics)) {
+          throw new Error('Daily challenge run metrics are invalid.');
+        }
+        this.dailyRunMetrics = { ...data.dailyRunMetrics };
+      }
       return;
     }
 
@@ -951,6 +970,7 @@ export class Game extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number) {
+    const transitionWasActive = this.irisTransition?.isActive ?? false;
     this.irisTransition?.update(delta);
     if (this.settingsPaused && !this.irisTransition?.isActive) {
       this.touchControls?.update();
@@ -967,6 +987,20 @@ export class Game extends Phaser.Scene {
     }
 
     const clampedDelta = Math.min(delta, MAX_FRAME_DELTA);
+    if (
+      this.isDailyChallenge &&
+      !this.settingsPaused &&
+      !transitionWasActive &&
+      !this.irisTransition?.isActive &&
+      !this.levelTransitionScheduled &&
+      !this.deathTransitionScheduled &&
+      !this.playerEntity.dead
+    ) {
+      this.dailyRunMetrics = addDailyChallengePlayTime(
+        this.dailyRunMetrics,
+        clampedDelta
+      );
+    }
     this.tickAccumulator += clampedDelta;
     const tickDuration = 1000 / TICK_RATE;
 
@@ -1852,10 +1886,16 @@ export class Game extends Phaser.Scene {
     this.deathTransitionScheduled = transition.startClosing(
       this.getPlayerScreenFocus(),
       () => {
+        const restartData = this.isDailyChallenge
+          ? {
+              dailyChallenge: true,
+              dailyRunMetrics: incrementDailyChallengeRetries(
+                this.dailyRunMetrics
+              ),
+            }
+          : { levelNumber: this.selectedLevelNumber };
         this.scene.restart({
-          ...(this.isDailyChallenge
-            ? { dailyChallenge: true }
-            : { levelNumber: this.selectedLevelNumber }),
+          ...restartData,
           openIris: true,
         });
       }
