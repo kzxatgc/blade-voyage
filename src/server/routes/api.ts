@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { context, redis, reddit } from '@devvit/web/server';
+import { dailyApi } from './dailyApi';
 import type {
   DecrementResponse,
   IncrementResponse,
@@ -12,6 +13,8 @@ type ErrorResponse = {
 };
 
 export const api = new Hono();
+
+api.route('/daily', dailyApi);
 
 api.get('/init', async (c) => {
   const { postId } = context;

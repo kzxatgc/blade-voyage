@@ -32,10 +32,8 @@ void describe('Daily challenge run metrics', () => {
   });
 
   void it('rejects invalid restart data and negative time deltas', async () => {
-    const {
-      addDailyChallengePlayTime,
-      isDailyChallengeRunMetrics,
-    } = await import(dailyRunUrl);
+    const { addDailyChallengePlayTime, isDailyChallengeRunMetrics } =
+      await import(dailyRunUrl);
 
     assert.equal(
       isDailyChallengeRunMetrics({ activePlayTimeMs: 250, retries: 2 }),
@@ -50,11 +48,7 @@ void describe('Daily challenge run metrics', () => {
       false
     );
     assert.throws(
-      () =>
-        addDailyChallengePlayTime(
-          { activePlayTimeMs: 0, retries: 0 },
-          -1
-        ),
+      () => addDailyChallengePlayTime({ activePlayTimeMs: 0, retries: 0 }, -1),
       /must be non-negative/
     );
   });
@@ -78,14 +72,11 @@ void describe('Daily challenge run metrics', () => {
       activePlayTimeMs: 30_000,
       retries: 1,
     });
-    assert.deepEqual(
-      score,
-      {
-        timeMultiplier: Math.pow(0.5, 0.25),
-        retryMultiplier: 0.8,
-        total: 67_272,
-      }
-    );
+    assert.deepEqual(score, {
+      timeMultiplier: Math.pow(0.5, 0.25),
+      retryMultiplier: 0.8,
+      total: 67_272,
+    });
 
     assert.equal(
       calculateDailyChallengeScore({
@@ -102,5 +93,85 @@ void describe('Daily challenge run metrics', () => {
     assert.equal(formatDailyChallengeTime(0), '00M 00S');
     assert.equal(formatDailyChallengeTime(65_900), '01M 05S');
     assert.equal(formatDailyChallengeTime(3_600_000), '60M 00S');
+  });
+
+  void it('derives deterministic UTC date strings and previous dates', async () => {
+    const { getUtcDateString, getPreviousUtcDateString } = await import(
+      dailyRunUrl
+    );
+
+    const testDate = new Date(Date.UTC(2026, 10, 28, 12, 0, 0));
+    assert.equal(getUtcDateString(testDate), '2026-11-28');
+
+    assert.equal(getPreviousUtcDateString('2026-11-28'), '2026-11-27');
+    assert.equal(getPreviousUtcDateString('2026-03-01'), '2026-02-28');
+    assert.equal(getPreviousUtcDateString('2024-03-01'), '2024-02-29'); // Leap year
+    assert.equal(getPreviousUtcDateString('2026-01-01'), '2025-12-31');
+
+    assert.throws(
+      () => getPreviousUtcDateString('invalid'),
+      /Invalid date string/
+    );
+  });
+
+  void it('compares daily results by score, time, and retries in tie-break order', async () => {
+    const { isBetterDailyResult } = await import(dailyRunUrl);
+
+    // Higher score wins
+    assert.equal(
+      isBetterDailyResult(
+        { score: 90000, activePlayTimeMs: 40000, retries: 0 },
+        { score: 85000, activePlayTimeMs: 30000, retries: 0 }
+      ),
+      true
+    );
+    assert.equal(
+      isBetterDailyResult(
+        { score: 80000, activePlayTimeMs: 20000, retries: 0 },
+        { score: 85000, activePlayTimeMs: 30000, retries: 0 }
+      ),
+      false
+    );
+
+    // Tied score: lower time wins
+    assert.equal(
+      isBetterDailyResult(
+        { score: 85000, activePlayTimeMs: 29000, retries: 1 },
+        { score: 85000, activePlayTimeMs: 30000, retries: 0 }
+      ),
+      true
+    );
+    assert.equal(
+      isBetterDailyResult(
+        { score: 85000, activePlayTimeMs: 31000, retries: 0 },
+        { score: 85000, activePlayTimeMs: 30000, retries: 1 }
+      ),
+      false
+    );
+
+    // Tied score and time: fewer retries wins
+    assert.equal(
+      isBetterDailyResult(
+        { score: 85000, activePlayTimeMs: 30000, retries: 0 },
+        { score: 85000, activePlayTimeMs: 30000, retries: 1 }
+      ),
+      true
+    );
+    assert.equal(
+      isBetterDailyResult(
+        { score: 85000, activePlayTimeMs: 30000, retries: 2 },
+        { score: 85000, activePlayTimeMs: 30000, retries: 1 }
+      ),
+      false
+    );
+
+    // Exact match: not better
+    assert.equal(
+      isBetterDailyResult(
+        { score: 85000, activePlayTimeMs: 30000, retries: 1 },
+        { score: 85000, activePlayTimeMs: 30000, retries: 1 }
+      ),
+      false
+    );
   });
 });

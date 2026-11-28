@@ -30,7 +30,9 @@ export function addDailyChallengePlayTime(
   deltaMs: number
 ): DailyChallengeRunMetrics {
   if (!Number.isFinite(deltaMs) || deltaMs < 0) {
-    throw new RangeError('Daily challenge play time delta must be non-negative.');
+    throw new RangeError(
+      'Daily challenge play time delta must be non-negative.'
+    );
   }
 
   return {
@@ -70,4 +72,49 @@ export function formatDailyChallengeTime(activePlayTimeMs: number): string {
   const seconds = totalSeconds % 60;
 
   return `${String(minutes).padStart(2, '0')}M ${String(seconds).padStart(2, '0')}S`;
+}
+
+export function getUtcDateString(date: Date = new Date()): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getPreviousUtcDateString(dateString: string): string {
+  const parts = dateString.split('-').map(Number);
+  const year = parts[0];
+  const month = parts[1];
+  const day = parts[2];
+  if (!year || !month || !day) {
+    throw new Error(`Invalid date string: ${dateString}`);
+  }
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() - 1);
+  return getUtcDateString(date);
+}
+
+export type DailyResultComparison = {
+  score: number;
+  activePlayTimeMs: number;
+  retries: number;
+};
+
+export function isBetterDailyResult(
+  candidate: DailyResultComparison,
+  existing: DailyResultComparison
+): boolean {
+  if (candidate.score > existing.score) {
+    return true;
+  }
+  if (candidate.score < existing.score) {
+    return false;
+  }
+  if (candidate.activePlayTimeMs < existing.activePlayTimeMs) {
+    return true;
+  }
+  if (candidate.activePlayTimeMs > existing.activePlayTimeMs) {
+    return false;
+  }
+  return candidate.retries < existing.retries;
 }

@@ -7,14 +7,22 @@ import {
 import type { DailyChallengeRunMetrics } from '../../shared/types';
 
 const PANEL_WIDTH_CSS = 400;
-const PANEL_HEIGHT_CSS = 280;
+const PANEL_HEIGHT_CSS = 300;
 const PANEL_MARGIN_CSS = 18;
 const HOME_BUTTON_WIDTH_CSS = 184;
-const HOME_BUTTON_HEIGHT_CSS = 52;
+const HOME_BUTTON_HEIGHT_CSS = 50;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 export type DailyResultPanelActions = {
   onHome: () => void;
   playUiClick: () => void;
+  submitResult?: (metrics: DailyChallengeRunMetrics) => Promise<{
+    isNewBest: boolean;
+    streak: number;
+  }>;
 };
 
 export class DailyResultPanel {
@@ -27,6 +35,7 @@ export class DailyResultPanel {
   private readonly timeLabel: Phaser.GameObjects.BitmapText;
   private readonly retriesLabel: Phaser.GameObjects.BitmapText;
   private readonly breakdownLabel: Phaser.GameObjects.BitmapText;
+  private readonly statusLabel: Phaser.GameObjects.BitmapText;
   private readonly homeLeft: Phaser.GameObjects.Image;
   private readonly homeMiddle: Phaser.GameObjects.Image;
   private readonly homeRight: Phaser.GameObjects.Image;
@@ -92,8 +101,11 @@ export class DailyResultPanel {
         0,
         'touch-settings-font',
         `TIME ${timeFactorPercent}PCT  RETRIES ${retryFactorPercent}PCT`,
-        11
+        10
       )
+      .setOrigin(0.5);
+    this.statusLabel = scene.add
+      .bitmapText(0, 0, 'touch-settings-font', 'SAVING...', 11)
       .setOrigin(0.5);
     this.homeLeft = scene.add.image(0, 0, 'daily-button-left');
     this.homeMiddle = scene.add.image(0, 0, 'daily-button-middle');
@@ -115,6 +127,7 @@ export class DailyResultPanel {
         this.timeLabel,
         this.retriesLabel,
         this.breakdownLabel,
+        this.statusLabel,
         this.homeLeft,
         this.homeMiddle,
         this.homeRight,
@@ -135,6 +148,62 @@ export class DailyResultPanel {
       duration: 180,
       ease: 'Sine.Out',
     });
+
+    void this.submit(metrics);
+  }
+
+  private async submit(metrics: DailyChallengeRunMetrics): Promise<void> {
+    try {
+      if (this.actions.submitResult) {
+        const result = await this.actions.submitResult(metrics);
+        if (this.destroyed) {
+          return;
+        }
+        const streakText =
+          result.streak === 1 ? '1 DAY' : `${result.streak} DAYS`;
+        const prefix = result.isNewBest ? 'NEW BEST' : 'SAVED';
+        this.statusLabel.setText(`${prefix}  STREAK ${streakText}`);
+        return;
+      }
+
+      const response = await fetch('/api/daily/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          activePlayTimeMs: metrics.activePlayTimeMs,
+          retries: metrics.retries,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const data: unknown = await response.json();
+      if (
+        isRecord(data) &&
+        data.type === 'daily-submit' &&
+        isRecord(data.stats) &&
+        typeof data.stats.streak === 'number'
+      ) {
+        if (this.destroyed) {
+          return;
+        }
+        const streak = data.stats.streak;
+        const streakText = streak === 1 ? '1 DAY' : `${streak} DAYS`;
+        const prefix = data.isNewBest === true ? 'NEW BEST' : 'SAVED';
+        this.statusLabel.setText(`${prefix}  STREAK ${streakText}`);
+        return;
+      }
+
+      throw new Error('Invalid response format');
+    } catch (error) {
+      if (this.destroyed) {
+        return;
+      }
+      console.warn('Failed to save daily challenge result.', error);
+      this.statusLabel.setText('SAVE FAILED (OFFLINE)');
+    }
   }
 
   destroy(): void {
@@ -176,7 +245,7 @@ export class DailyResultPanel {
     );
     const homeHeight = HOME_BUTTON_HEIGHT_CSS * uiScale;
     const edgeWidth = Math.min(homeHeight, homeWidth / 3);
-    const buttonY = panelHeight / 2 - 42 * uiScale;
+    const buttonY = panelHeight / 2 - 38 * uiScale;
 
     this.backdrop
       .setPosition(width / 2, height / 2)
@@ -185,22 +254,25 @@ export class DailyResultPanel {
     this.root.setPosition(width / 2, height / 2).setScale(1 / zoom);
     this.panelImage.setPosition(0, 0).setDisplaySize(panelWidth, panelHeight);
     this.title
-      .setPosition(0, -96 * uiScale)
+      .setPosition(0, -104 * uiScale)
       .setFontSize(Math.max(1, 18 * uiScale));
     this.scoreLabel
-      .setPosition(0, -60 * uiScale)
+      .setPosition(0, -74 * uiScale)
       .setFontSize(Math.max(1, 12 * uiScale));
     this.scoreValue
-      .setPosition(0, -25 * uiScale)
-      .setFontSize(Math.max(1, 34 * uiScale));
+      .setPosition(0, -42 * uiScale)
+      .setFontSize(Math.max(1, 32 * uiScale));
     this.timeLabel
-      .setPosition(0, 14 * uiScale)
-      .setFontSize(Math.max(1, 14 * uiScale));
+      .setPosition(0, -5 * uiScale)
+      .setFontSize(Math.max(1, 13 * uiScale));
     this.retriesLabel
-      .setPosition(0, 37 * uiScale)
-      .setFontSize(Math.max(1, 14 * uiScale));
+      .setPosition(0, 16 * uiScale)
+      .setFontSize(Math.max(1, 13 * uiScale));
     this.breakdownLabel
-      .setPosition(0, 63 * uiScale)
+      .setPosition(0, 38 * uiScale)
+      .setFontSize(Math.max(1, 10 * uiScale));
+    this.statusLabel
+      .setPosition(0, 58 * uiScale)
       .setFontSize(Math.max(1, 11 * uiScale));
 
     this.homeLeft

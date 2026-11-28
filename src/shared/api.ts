@@ -1,18 +1,65 @@
 export type InitResponse = {
-  type: "init";
+  type: 'init';
   postId: string;
   count: number;
   username: string;
 };
 
 export type IncrementResponse = {
-  type: "increment";
+  type: 'increment';
   postId: string;
   count: number;
 };
 
 export type DecrementResponse = {
-  type: "decrement";
+  type: 'decrement';
   postId: string;
   count: number;
+};
+
+export type DailyPlayerResult = {
+  challengeDate: string;
+  score: number;
+  activePlayTimeMs: number;
+  retries: number;
+  timeMultiplier: number;
+  retryMultiplier: number;
+  submittedAt: number;
+};
+
+export type DailyPlayerStats = {
+  streak: number;
+  lastClearedDate?: string;
+  bestScore?: number;
+  totalClears: number;
+};
+
+export type DailyStatusResponse = {
+  type: 'daily-status';
+  postId: string;
+  username: string;
+  challengeDate: string;
+  todayResult: DailyPlayerResult | null;
+  stats: DailyPlayerStats;
+};
+
+export type DailySubmitRequest = {
+  activePlayTimeMs: number;
+  retries: number;
+  challengeDate?: string;
+};
+
+export type DailySubmitResponse = {
+  type: 'daily-submit';
+  postId: string;
+  username: string;
+  challengeDate: string;
+  result: DailyPlayerResult;
+  stats: DailyPlayerStats;
+  isNewBest: boolean;
+};
+
+export type DailyErrorResponse = {
+  status: 'error';
+  message: string;
 };
