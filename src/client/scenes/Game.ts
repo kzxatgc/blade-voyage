@@ -48,13 +48,12 @@ import { Animation } from '../utils/Animation';
 import { DEBUG_CONFIG } from '../../shared/debug';
 import {
   addDailyChallengePlayTime,
+  getDailyChallengeDefinition,
+  getUtcDateString,
   incrementDailyChallengeRetries,
   isDailyChallengeRunMetrics,
 } from '../../shared/dailyRun';
-import type {
-  DailyChallengeRunMetrics,
-  EntityRect,
-} from '../../shared/types';
+import type { DailyChallengeRunMetrics, EntityRect } from '../../shared/types';
 import { SoundSystem } from '../systems/Audio';
 import { TouchControls } from '../systems/TouchControls';
 import {
@@ -113,8 +112,9 @@ import {
   type ActionPromptOptions,
 } from '../systems/ActionPromptHUD';
 
-const DAILY_CHALLENGE_MAP_FILE = 'maps/daily-01.json';
-const DAILY_CHALLENGE_MAP_CACHE_KEY = 'daily-challenge-map-01';
+function getActiveDailyChallengeDefinition() {
+  return getDailyChallengeDefinition(getUtcDateString());
+}
 
 const TILE_ANIMATION_TYPES = [
   'palm_tree/front/left',
@@ -250,8 +250,7 @@ export class Game extends Phaser.Scene {
     const shieldIconSize =
       SHIELD_HUD_ICON_SIZE_CSS * unitScale * responsiveScale;
     const shieldIconGap = SHIELD_HUD_ICON_GAP_CSS * unitScale * responsiveScale;
-    const margin =
-      SETTINGS_BUTTON_MARGIN_CSS * unitScale * responsiveScale;
+    const margin = SETTINGS_BUTTON_MARGIN_CSS * unitScale * responsiveScale;
     const zoom = this.cameras.main.zoom;
 
     this.healthIndicatorRoot
@@ -347,19 +346,10 @@ export class Game extends Phaser.Scene {
       );
       const playerRect = player.rect();
       position = [
-        playerRect.x +
-          playerRect.width / 2 +
-          renderedPlayerX -
-          player.pos[0],
-        playerRect.y +
-          playerRect.height / 2 +
-          renderedPlayerY -
-          player.pos[1],
+        playerRect.x + playerRect.width / 2 + renderedPlayerX - player.pos[0],
+        playerRect.y + playerRect.height / 2 + renderedPlayerY - player.pos[1],
       ];
-    } else if (
-      this.shieldBreakElapsedTicks >= 0 &&
-      this.shieldBreakPosition
-    ) {
+    } else if (this.shieldBreakElapsedTicks >= 0 && this.shieldBreakPosition) {
       frame = getShieldBreakFrame(this.shieldBreakElapsedTicks);
       position = this.shieldBreakPosition;
     }
@@ -383,7 +373,13 @@ export class Game extends Phaser.Scene {
     const player = this.playerEntity;
     const sprite = this.frenzySwordEffectSprite;
     const playerSprite = this.playerSprite;
-    if (!player || !sprite || !playerSprite || player.dead || !player.swordState) {
+    if (
+      !player ||
+      !sprite ||
+      !playerSprite ||
+      player.dead ||
+      !player.swordState
+    ) {
       sprite?.setVisible(false);
       return;
     }
@@ -532,10 +528,7 @@ export class Game extends Phaser.Scene {
     }
 
     const levelNumber = data.levelNumber;
-    if (
-      typeof levelNumber !== 'number' ||
-      !getLevelDefinition(levelNumber)
-    ) {
+    if (typeof levelNumber !== 'number' || !getLevelDefinition(levelNumber)) {
       throw new Error(
         `The selected level "${String(levelNumber)}" is unavailable.`
       );
@@ -550,11 +543,12 @@ export class Game extends Phaser.Scene {
       throw new Error(`Level ${this.selectedLevelNumber} is not configured.`);
     }
 
-    const mapFile = this.isDailyChallenge
-      ? DAILY_CHALLENGE_MAP_FILE
-      : level.mapFile;
-    const cacheKey = this.isDailyChallenge
-      ? DAILY_CHALLENGE_MAP_CACHE_KEY
+    const dailyDef = this.isDailyChallenge
+      ? getActiveDailyChallengeDefinition()
+      : undefined;
+    const mapFile = dailyDef ? dailyDef.mapFile : level.mapFile;
+    const cacheKey = dailyDef
+      ? dailyDef.cacheKey
       : getLevelMapCacheKey(level.number);
     if (this.cache.json.exists(cacheKey)) {
       return;
@@ -592,12 +586,8 @@ export class Game extends Phaser.Scene {
     ]
       .map((keyCode) => this.input.keyboard?.addKey(keyCode))
       .filter((key): key is Phaser.Input.Keyboard.Key => key !== undefined);
-    this.kKey = this.input.keyboard?.addKey(
-      Phaser.Input.Keyboard.KeyCodes.K
-    );
-    this.lKey = this.input.keyboard?.addKey(
-      Phaser.Input.Keyboard.KeyCodes.L
-    );
+    this.kKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.K);
+    this.lKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.L);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.dailyResultPanel) {
         return;
@@ -647,14 +637,14 @@ export class Game extends Phaser.Scene {
     if (!level) {
       throw new Error(`Level ${this.selectedLevelNumber} is not configured.`);
     }
-    const mapFile = this.isDailyChallenge
-      ? DAILY_CHALLENGE_MAP_FILE
-      : level.mapFile;
-    const mapData: unknown = this.cache.json.get(
-      this.isDailyChallenge
-        ? DAILY_CHALLENGE_MAP_CACHE_KEY
-        : getLevelMapCacheKey(this.selectedLevelNumber)
-    );
+    const dailyDef = this.isDailyChallenge
+      ? getActiveDailyChallengeDefinition()
+      : undefined;
+    const mapFile = dailyDef ? dailyDef.mapFile : level.mapFile;
+    const cacheKey = dailyDef
+      ? dailyDef.cacheKey
+      : getLevelMapCacheKey(this.selectedLevelNumber);
+    const mapData: unknown = this.cache.json.get(cacheKey);
     if (!isMapData(mapData)) {
       throw new Error(
         `The map for level ${this.selectedLevelNumber} at /assets/${mapFile} is missing or invalid.`
@@ -747,12 +737,11 @@ export class Game extends Phaser.Scene {
         this.sound.play('settings-click', { volume: 0.45 });
       },
       returnToLevelPicker: (focus) => this.returnToLevelPicker(focus),
-      levelLabel:
-        this.isDailyChallenge
-          ? "TODAY'S VOYAGE"
-          : this.selectedLevelNumber === ENDING_LEVEL.number
-            ? 'ALL LEVEL CLEARED!'
-            : `LV ${String(this.selectedLevelNumber).padStart(2, '0')}`,
+      levelLabel: this.isDailyChallenge
+        ? "TODAY'S VOYAGE"
+        : this.selectedLevelNumber === ENDING_LEVEL.number
+          ? 'ALL LEVEL CLEARED!'
+          : `LV ${String(this.selectedLevelNumber).padStart(2, '0')}`,
     });
 
     const spawnResult = spawnEntities(
@@ -762,7 +751,9 @@ export class Game extends Phaser.Scene {
       this.sparksEffect
     );
     if (!spawnResult.playerPos) {
-      throw new Error('The game map does not contain a player spawner (variant 0).');
+      throw new Error(
+        'The game map does not contain a player spawner (variant 0).'
+      );
     }
     this.enemies = spawnResult.enemies;
     for (const enemy of this.enemies) {
@@ -834,11 +825,9 @@ export class Game extends Phaser.Scene {
     const cloudImages = [0, 1, 2].map((frame) =>
       this.getCloudImageSource(`background/cloud/${frame}`)
     );
-    this.clouds = new Clouds(
-      cloudImages,
-      10,
-      [this.getCloudImageSource('background/big_cloud')]
-    );
+    this.clouds = new Clouds(cloudImages, 10, [
+      this.getCloudImageSource('background/big_cloud'),
+    ]);
     this.renderClouds();
     this.tilemap.backRender(this, [0, 0], this.tileAnimations);
 
@@ -962,14 +951,16 @@ export class Game extends Phaser.Scene {
         this.soundSystem?.play(name, options);
     }
     for (const enemy of this.enemies) {
-      enemy.playSfx = (name, options) =>
-        this.soundSystem?.play(name, options);
+      enemy.playSfx = (name, options) => this.soundSystem?.play(name, options);
     }
 
     if (this.sound.locked) {
       const unlockAudio = () => {
         const soundWithContext = this.sound as { context?: AudioContext };
-        if (soundWithContext.context && soundWithContext.context.state === 'suspended') {
+        if (
+          soundWithContext.context &&
+          soundWithContext.context.state === 'suspended'
+        ) {
           void soundWithContext.context.resume();
         }
         window.removeEventListener('pointerdown', unlockAudio);
@@ -996,11 +987,7 @@ export class Game extends Phaser.Scene {
       return;
     }
 
-    if (
-      !this.playerSprite ||
-      !this.playerEntity ||
-      !this.tilemap
-    ) {
+    if (!this.playerSprite || !this.playerEntity || !this.tilemap) {
       this.touchControls?.update();
       return;
     }
@@ -1142,9 +1129,7 @@ export class Game extends Phaser.Scene {
             this.playerEntity.flip ? -1 : 1
           ) ?? [];
         for (const { cannon, destroyed } of cannonHits) {
-          this.soundSystem?.play(
-            destroyed ? 'cannon/destroyed' : 'cannon/hit'
-          );
+          this.soundSystem?.play(destroyed ? 'cannon/destroyed' : 'cannon/hit');
           const impact: [number, number] = [
             cannon.x + cannon.bounds.width / 2,
             cannon.y + cannon.bounds.height / 2,
@@ -1231,7 +1216,8 @@ export class Game extends Phaser.Scene {
               result.sword.pos[1],
             ],
             result.sword.flip,
-            4, 7,
+            4,
+            7,
             [255, 255, 255],
             result.sword.flip ? 0 : -0.5,
             'diamond'
@@ -1330,12 +1316,11 @@ export class Game extends Phaser.Scene {
     const isHitAnimation =
       this.playerEntity.action === 'hit' ||
       this.playerEntity.action === 'sword/hit';
-    const renderAnimation =
-      isHitAnimation
-        ? playerAnimation
-        : (this.playerEntity.throwingAnimation ??
-          this.playerEntity.landingAnimation ??
-          playerAnimation);
+    const renderAnimation = isHitAnimation
+      ? playerAnimation
+      : (this.playerEntity.throwingAnimation ??
+        this.playerEntity.landingAnimation ??
+        playerAnimation);
     const animationChanged = renderAnimation !== this.playerRenderAnimation;
     // PhysicsEntity.update() already advances the animation when dead,
     // so only call update() here for living players (avoid double-advance).
@@ -1346,10 +1331,8 @@ export class Game extends Phaser.Scene {
       renderAnimation.update();
     }
     const camera = this.cameras.main;
-    const targetX =
-      this.playerEntity.pos[0] + 32 - camera.width / 2;
-    const targetY =
-      this.playerEntity.pos[1] + 18 - camera.height / 2;
+    const targetX = this.playerEntity.pos[0] + 32 - camera.width / 2;
+    const targetY = this.playerEntity.pos[1] + 18 - camera.height / 2;
     this.scroll[0] += (targetX - this.scroll[0]) / CAMERA_SMOOTHING;
     this.scroll[1] += (targetY - this.scroll[1]) / CAMERA_SMOOTHING;
     // Clamp scroll to ±9 tiles horizontal, 2 tiles up / 2 tiles down from player center
@@ -1360,16 +1343,20 @@ export class Game extends Phaser.Scene {
     const displayHeight = camera.height;
     this.scroll[0] = Math.max(
       playerCenterX - CAMERA_BOUNDS_X - displayWidth / 2,
-      Math.min(playerCenterX + CAMERA_BOUNDS_X - displayWidth / 2, this.scroll[0])
+      Math.min(
+        playerCenterX + CAMERA_BOUNDS_X - displayWidth / 2,
+        this.scroll[0]
+      )
     );
     this.scroll[1] = Math.max(
       playerCenterY - CAMERA_BOUNDS_Y_UP - displayHeight / 2,
-      Math.min(playerCenterY + CAMERA_BOUNDS_Y_DOWN - displayHeight / 2, this.scroll[1])
+      Math.min(
+        playerCenterY + CAMERA_BOUNDS_Y_DOWN - displayHeight / 2,
+        this.scroll[1]
+      )
     );
-    const worldTargetX =
-      this.playerEntity.pos[0] + 32 - camera.width / 2;
-    const worldTargetY =
-      this.playerEntity.pos[1] + 18 - camera.height / 2;
+    const worldTargetX = this.playerEntity.pos[0] + 32 - camera.width / 2;
+    const worldTargetY = this.playerEntity.pos[1] + 18 - camera.height / 2;
     this.worldScroll[0] += (worldTargetX - this.worldScroll[0]) / 20;
     this.worldScroll[1] += (worldTargetY - this.worldScroll[1]) / 20;
     this.cannonSystem?.update(
@@ -1390,7 +1377,11 @@ export class Game extends Phaser.Scene {
       }
     }
     // When dead: always sync texture (PhysicsEntity advances the frame, indexChanged is reliable but let's be safe)
-    if (this.playerEntity.dead || animationChanged || renderAnimation.indexChanged) {
+    if (
+      this.playerEntity.dead ||
+      animationChanged ||
+      renderAnimation.indexChanged
+    ) {
       this.playerSprite.setTexture(renderAnimation.img());
     }
     this.playerRenderAnimation = renderAnimation;
@@ -1458,15 +1449,12 @@ export class Game extends Phaser.Scene {
 
     const renderedPlayerX =
       this.previousPlayerPosition[0] +
-      (this.playerEntity.pos[0] - this.previousPlayerPosition[0]) *
-      alpha;
+      (this.playerEntity.pos[0] - this.previousPlayerPosition[0]) * alpha;
     const renderedPlayerY =
       this.previousPlayerPosition[1] +
-      (this.playerEntity.pos[1] - this.previousPlayerPosition[1]) *
-      alpha;
+      (this.playerEntity.pos[1] - this.previousPlayerPosition[1]) * alpha;
     // Keep 32px tiles at whole-pixel widths during eased zoom transitions.
-    const renderZoom =
-      Math.round(this.currentZoom * TILE_SIZE) / TILE_SIZE;
+    const renderZoom = Math.round(this.currentZoom * TILE_SIZE) / TILE_SIZE;
     const interpolatedScrollX =
       this.previousScroll[0] +
       (this.scroll[0] - this.previousScroll[0]) * alpha;
@@ -1524,10 +1512,12 @@ export class Game extends Phaser.Scene {
                 ATTACK_COOLDOWN_INDICATOR_SQUARES
             )
           );
-      if (
-        this.attackCooldownIndicatorRechargedSquares !== rechargedSquares
-      ) {
-        for (let index = 0; index < this.attackCooldownIndicators.length; index += 1) {
+      if (this.attackCooldownIndicatorRechargedSquares !== rechargedSquares) {
+        for (
+          let index = 0;
+          index < this.attackCooldownIndicators.length;
+          index += 1
+        ) {
           this.attackCooldownIndicators[index]?.setFillStyle(
             isReady
               ? ATTACK_COOLDOWN_READY_COLOR
@@ -1544,7 +1534,11 @@ export class Game extends Phaser.Scene {
         32 -
         ATTACK_COOLDOWN_INDICATOR_WIDTH / 2 +
         ATTACK_COOLDOWN_INDICATOR_SIZE / 2;
-      for (let index = 0; index < this.attackCooldownIndicators.length; index += 1) {
+      for (
+        let index = 0;
+        index < this.attackCooldownIndicators.length;
+        index += 1
+      ) {
         this.attackCooldownIndicators[index]
           ?.setSize(
             ATTACK_COOLDOWN_INDICATOR_SIZE,
@@ -1579,10 +1573,14 @@ export class Game extends Phaser.Scene {
 
     this.swords?.render(this);
     this.cannonSystem?.render(this);
-    this.potionSystem?.render(this, [0, 0], [
-      renderedPlayerX - this.playerEntity.pos[0],
-      renderedPlayerY - this.playerEntity.pos[1],
-    ]);
+    this.potionSystem?.render(
+      this,
+      [0, 0],
+      [
+        renderedPlayerX - this.playerEntity.pos[0],
+        renderedPlayerY - this.playerEntity.pos[1],
+      ]
+    );
     this.updateActionPromptHUD();
     for (let i = 0; i < this.enemies.length; i++) {
       const enemy = this.enemies[i];
@@ -1617,7 +1615,12 @@ export class Game extends Phaser.Scene {
           const spawnBoxY = pY - vTop;
           const spawnBoxW = hRangeLeft + hRangeRight + 32;
           const spawnBoxH = vTop + vBottom + 32;
-          this.sparksGraphics.strokeRect(spawnBoxX, spawnBoxY, spawnBoxW, spawnBoxH);
+          this.sparksGraphics.strokeRect(
+            spawnBoxX,
+            spawnBoxY,
+            spawnBoxW,
+            spawnBoxH
+          );
 
           const swords = this.swords;
           const tilemap = this.tilemap;
@@ -1750,13 +1753,27 @@ export class Game extends Phaser.Scene {
           // Player body rect — yellow
           const pRect = this.playerEntity.rect();
           this.sparksGraphics.lineStyle(1.5, 0xffff00, 1);
-          this.sparksGraphics.strokeRect(pRect.x, pRect.y, pRect.width, pRect.height);
+          this.sparksGraphics.strokeRect(
+            pRect.x,
+            pRect.y,
+            pRect.width,
+            pRect.height
+          );
 
           // Enemy body rects — cyan (alive), dark grey (dead)
           for (const enemy of this.enemies) {
             const eRect = enemy.rect();
-            this.sparksGraphics.lineStyle(1.5, enemy.dead ? 0x444444 : 0x00ffff, 1);
-            this.sparksGraphics.strokeRect(eRect.x, eRect.y, eRect.width, eRect.height);
+            this.sparksGraphics.lineStyle(
+              1.5,
+              enemy.dead ? 0x444444 : 0x00ffff,
+              1
+            );
+            this.sparksGraphics.strokeRect(
+              eRect.x,
+              eRect.y,
+              eRect.width,
+              eRect.height
+            );
           }
         }
 
@@ -1765,7 +1782,12 @@ export class Game extends Phaser.Scene {
           const atkRect = this.playerEntity.getAttackRangeRect();
           if (atkRect) {
             this.sparksGraphics.lineStyle(2, 0xff8800, 1);
-            this.sparksGraphics.strokeRect(atkRect.x, atkRect.y, atkRect.width, atkRect.height);
+            this.sparksGraphics.strokeRect(
+              atkRect.x,
+              atkRect.y,
+              atkRect.width,
+              atkRect.height
+            );
           }
         }
 
@@ -1892,8 +1914,7 @@ export class Game extends Phaser.Scene {
     this.touchControls?.setModalBlocked(true);
     this.dailyResultPanel = new DailyResultPanel(this, this.dailyRunMetrics, {
       onHome: () => this.returnToLevelPicker(this.getPlayerScreenFocus()),
-      playUiClick: () =>
-        this.sound.play('settings-click', { volume: 0.45 }),
+      playUiClick: () => this.sound.play('settings-click', { volume: 0.45 }),
     });
   }
 
@@ -1944,11 +1965,7 @@ export class Game extends Phaser.Scene {
       PLAYER_HIT_SHAKE_DURATION_MS,
       PLAYER_HIT_SHAKE_INTENSITY
     );
-    player.applyKnockback(
-      knockDirection,
-      1.5,
-      player.dead ? 2.5 : 0
-    );
+    player.applyKnockback(knockDirection, 1.5, player.dead ? 2.5 : 0);
 
     if (player.dead) {
       for (const enemy of this.enemies) {
@@ -1986,7 +2003,9 @@ export class Game extends Phaser.Scene {
         (level) => level.number === this.selectedLevelNumber
       ) ?? PLAYABLE_LEVELS[PLAYABLE_LEVELS.length - 1];
     if (!focusLevel) {
-      throw new Error('Cannot return to the level picker without a playable level.');
+      throw new Error(
+        'Cannot return to the level picker without a playable level.'
+      );
     }
 
     const transition = this.irisTransition;
@@ -2048,9 +2067,8 @@ export class Game extends Phaser.Scene {
     const additionalInputs: NonNullable<
       ActionPromptOptions['additionalInputs']
     > = [];
-    const additionalRows: NonNullable<
-      ActionPromptOptions['additionalRows']
-    > = [];
+    const additionalRows: NonNullable<ActionPromptOptions['additionalRows']> =
+      [];
     const keyLabel = touchControlsEnabled ? 'A' : 'L';
     const actionText = holdingSword ? 'ATTACK' : 'PICKUP';
     if (touchControlsEnabled) {
@@ -2061,9 +2079,7 @@ export class Game extends Phaser.Scene {
         });
       }
     } else {
-      additionalInputs.push(
-        { inputType: 'mouse', mouseButton: 'left' }
-      );
+      additionalInputs.push({ inputType: 'mouse', mouseButton: 'left' });
       if (holdingSword) {
         additionalRows.push({
           actionText: 'THROW',
@@ -2112,8 +2128,7 @@ export class Game extends Phaser.Scene {
         4,
         WATER_REFLECTION_FRAME_DURATION
       );
-      animation.frame =
-        (index % animation.frameCount) * animation.imgDur;
+      animation.frame = (index % animation.frameCount) * animation.imgDur;
       const source = this.textures.get(animation.img()).getSourceImage();
       const image = this.add
         .image(0, 0, animation.img())
@@ -2143,10 +2158,8 @@ export class Game extends Phaser.Scene {
     const centerX = width / 2;
     const centerY = height / 2;
     const surfaceY = height * WATER_SURFACE_RATIO;
-    const sceneX = (screenX: number) =>
-      centerX + (screenX - centerX) / zoom;
-    const sceneY = (screenY: number) =>
-      centerY + (screenY - centerY) / zoom;
+    const sceneX = (screenX: number) => centerX + (screenX - centerX) / zoom;
+    const sceneY = (screenY: number) => centerY + (screenY - centerY) / zoom;
     const reflectionWidths = this.waterReflections.map((reflection) =>
       Math.min(
         reflection.width * WATER_REFLECTION_SCALE,

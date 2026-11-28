@@ -32,6 +32,36 @@ Only **two client files** and the `src/server` directory contain Reddit-specific
 
 ---
 
+## 2.1. NPM Scripts & Build Configs Connected to Reddit
+
+In `package.json` and build configuration files, the following are tied to Reddit:
+
+| Command / File       | Current Purpose (Reddit)                                             | Standalone / Itch.io Alternative                                              |
+| :------------------- | :------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| **`npm run dev`**    | Runs `devvit playtest` (Reddit UI Simulator)                         | Run `npm run local` (starts local Vite server on `localhost:5173`).           |
+| **`npm run deploy`** | Runs `devvit upload` to Reddit servers                               | Not needed. You zip the `dist/` directory and upload to itch.io directly.     |
+| **`npm run launch`** | Runs `devvit publish` to Reddit app directory                        | Not needed for itch.io.                                                       |
+| **`npm run login`**  | Logs into Reddit developer portal via Devvit CLI                     | Not needed for itch.io.                                                       |
+| **`vite.config.ts`** | Uses `devvit({ client: ... })` plugin                                | For itch.io, use vanilla Vite (`defineConfig({})`) without the Devvit plugin. |
+| **`devvit.json`**    | Devvit app manifest mapping Reddit inline splash & backend endpoints | Can be safely ignored or deleted in a standalone build.                       |
+
+These scripts do not affect the game's code itself — they are only packaging and deployment tools for Reddit.
+
+---
+
+## 2.2. What About the `src/server/routes` Directory?
+
+You do **not** need to delete or rewrite `src/server/routes`:
+
+- **`menu.ts`, `triggers.ts`, `forms.ts`, `api.ts`**: Reddit-specific backend endpoints.
+- **`dailyApi.ts`**: Handles Redis persistence on Reddit.
+- **`editorApi.ts`**: Developer-only tool to save tilemap JSON files during level design (`npm run editor`).
+
+**Why you don't need to delete them**:
+Itch.io and static game portals only host client assets (HTML/JS/Canvas/Audio). When running a standalone build (`vite build --config vite.local.config.ts`), Vite's root is configured to `src/client`. It **completely ignores `src/server`**, so none of the server code is ever bundled into your itch.io distribution.
+
+---
+
 ## 3. Instant Toggle: Running in Offline/Reddit-Free Mode Today
 
 In `src/shared/backendConfig.ts`:
@@ -83,18 +113,66 @@ Instead of having `splash.html` expand into `game.html` via Reddit's iframe API,
 
 If you want itch.io players to keep their streaks and personal bests on their own devices without any server:
 
-- Read and write the daily stats JSON to `window.localStorage.getItem('blade_voyage_daily')`.
-- Uses the exact same JSON schema specified in `docs/REDIS_STORAGE_SCHEMA.md`.
+```typescript
+// Save to browser localStorage with 0 server needed
+function saveDailyLocal(
+  result: DailyPlayerResult,
+  stats: DailyPlayerStats
+): void {
+  window.localStorage.setItem(
+    'blade_voyage_daily_result',
+    JSON.stringify(result)
+  );
+  window.localStorage.setItem(
+    'blade_voyage_daily_stats',
+    JSON.stringify(stats)
+  );
+}
 
-### Step 3: Bundle Static Assets
-
-Run standard Vite build:
-
-```bash
-vite build --config vite.config.ts
+function loadDailyLocal(): {
+  result: DailyPlayerResult | null;
+  stats: DailyPlayerStats | null;
+} {
+  const rawResult = window.localStorage.getItem('blade_voyage_daily_result');
+  const rawStats = window.localStorage.getItem('blade_voyage_daily_stats');
+  return {
+    result: rawResult ? JSON.parse(rawResult) : null,
+    stats: rawStats ? JSON.parse(rawStats) : null,
+  };
+}
 ```
 
-Zip the resulting `dist/` folder and upload it directly to itch.io as an HTML5 web game.
+This uses the exact same data schema specified in `docs/REDIS_STORAGE_SCHEMA.md`.
+
+### Step 3: Standalone `package.json` Scripts Block
+
+In a future Reddit-free / itch.io project, your `package.json` scripts become standard Vite commands with all `devvit` CLI commands removed:
+
+```json
+{
+  "scripts": {
+    "generate:levels": "node tools/generate-level-map-manifest.mjs",
+    "dev": "npm run generate:levels && vite --config vite.local.config.ts",
+    "build": "npm run generate:levels && vite build --config vite.local.config.ts --outDir ../../dist/itch",
+    "preview": "vite preview --config vite.local.config.ts",
+    "test:types": "npm run generate:levels && tsc --build",
+    "test:unit": "npm run generate:levels && node --experimental-strip-types --no-warnings=ExperimentalWarning --test \"src/**/*.test.ts\""
+  }
+}
+```
+
+Notice that `vite.local.config.ts` **already exists in the codebase today** and contains zero Devvit plugins. Running `npm run local` already proves the entire game runs completely standalone with pure Vite!
+
+### Step 4: Bundle Static Assets for Itch.io
+
+To generate the distribution zip for itch.io:
+
+```bash
+# 1. Build the standalone HTML5 distribution
+npm run generate:levels && npx vite build --config vite.local.config.ts --outDir ../../dist/itch
+
+# 2. Zip the dist/itch folder and upload directly to itch.io!
+```
 
 ---
 

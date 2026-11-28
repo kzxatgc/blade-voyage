@@ -174,4 +174,30 @@ void describe('Daily challenge run metrics', () => {
       false
     );
   });
+
+  void it('resolves daily challenge map definitions deterministically by date', async () => {
+    const { getDailyChallengeDefinition } = await import(dailyRunUrl);
+
+    const testPool = [
+      { mapFile: 'maps/daily-01.json', cacheKey: 'daily-challenge-map-01' },
+      { mapFile: 'maps/daily-02.json', cacheKey: 'daily-challenge-map-02' },
+      { mapFile: 'maps/daily-03.json', cacheKey: 'daily-challenge-map-03' },
+    ];
+
+    // Same date always resolves to same definition
+    const defA1 = getDailyChallengeDefinition('2026-11-28', testPool);
+    const defA2 = getDailyChallengeDefinition('2026-11-28', testPool);
+    assert.deepEqual(defA1, defA2);
+
+    // Resolves from default pool
+    const defaultDef = getDailyChallengeDefinition('2026-11-28');
+    assert.equal(defaultDef.mapFile, 'maps/daily-01.json');
+    assert.equal(defaultDef.cacheKey, 'daily-challenge-map-01');
+
+    // Throws on empty pool
+    assert.throws(
+      () => getDailyChallengeDefinition('2026-11-28', []),
+      /cannot be empty/
+    );
+  });
 });

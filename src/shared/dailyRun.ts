@@ -100,6 +100,36 @@ export type DailyResultComparison = {
   retries: number;
 };
 
+export type DailyChallengeDefinition = {
+  mapFile: string;
+  cacheKey: string;
+};
+
+export const DAILY_MAP_POOL: readonly DailyChallengeDefinition[] = [
+  { mapFile: 'maps/daily-01.json', cacheKey: 'daily-challenge-map-01' },
+];
+
+export function getDailyChallengeDefinition(
+  dateString: string,
+  pool: readonly DailyChallengeDefinition[] = DAILY_MAP_POOL
+): DailyChallengeDefinition {
+  if (pool.length === 0) {
+    throw new RangeError('Daily challenge map pool cannot be empty.');
+  }
+
+  let hash = 0;
+  for (let i = 0; i < dateString.length; i++) {
+    hash = (hash << 5) - hash + dateString.charCodeAt(i);
+    hash |= 0;
+  }
+  const index = Math.abs(hash) % pool.length;
+  const definition = pool[index];
+  if (!definition) {
+    throw new Error('Failed to resolve daily challenge definition.');
+  }
+  return definition;
+}
+
 export function isBetterDailyResult(
   candidate: DailyResultComparison,
   existing: DailyResultComparison

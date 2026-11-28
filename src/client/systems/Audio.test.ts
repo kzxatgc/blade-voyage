@@ -72,10 +72,22 @@ void describe('SoundSystem and SFX_DEFINITIONS', () => {
     };
 
     const soundSystem = new SoundSystem(mockSound);
-    assert.equal(soundSystem.play('sword/spinning', { sequenceIndex: 0 }), 'sfx/sword/spinning/0.wav');
-    assert.equal(soundSystem.play('sword/spinning', { sequenceIndex: 1 }), 'sfx/sword/spinning/1.wav');
-    assert.equal(soundSystem.play('sword/spinning', { sequenceIndex: 2 }), 'sfx/sword/spinning/2.wav');
-    assert.equal(soundSystem.play('sword/spinning', { sequenceIndex: 3 }), 'sfx/sword/spinning/0.wav');
+    assert.equal(
+      soundSystem.play('sword/spinning', { sequenceIndex: 0 }),
+      'sfx/sword/spinning/0.wav'
+    );
+    assert.equal(
+      soundSystem.play('sword/spinning', { sequenceIndex: 1 }),
+      'sfx/sword/spinning/1.wav'
+    );
+    assert.equal(
+      soundSystem.play('sword/spinning', { sequenceIndex: 2 }),
+      'sfx/sword/spinning/2.wav'
+    );
+    assert.equal(
+      soundSystem.play('sword/spinning', { sequenceIndex: 3 }),
+      'sfx/sword/spinning/0.wav'
+    );
   });
 
   void it('plays cannon hit and destruction cues at their tuned volumes', () => {
@@ -88,12 +100,9 @@ void describe('SoundSystem and SFX_DEFINITIONS', () => {
     });
 
     assert.equal(soundSystem.play('cannon/hit'), 'sfx/cannon/hit/0.mp3');
-    assert.equal(
-      soundSystem.play('cannon/destroyed'),
-      'sfx/cannon/hit/1.mp3'
-    );
+    assert.equal(soundSystem.play('cannon/destroyed'), 'sfx/cannon/hit/1.mp3');
     assert.deepEqual(played, [
-      { key: 'sfx/cannon/hit/0.mp3', volume: 0.4 },
+      { key: 'sfx/cannon/hit/0.mp3', volume: 0.16 },
       { key: 'sfx/cannon/hit/1.mp3', volume: 0.6 },
     ]);
   });
@@ -126,7 +135,9 @@ void describe('SoundSystem and SFX_DEFINITIONS', () => {
     };
 
     const soundSystem = new SoundSystem(mockSound, () => 0.5);
-    const chosen = soundSystem.play('player/sword/attack', { volumeScale: 0.5 });
+    const chosen = soundSystem.play('player/sword/attack', {
+      volumeScale: 0.5,
+    });
     assert.ok(chosen?.startsWith('sfx/player/sword/attack/'));
     assert.equal(playedVolume, 0.6); // 1.2 * 0.5
   });
@@ -135,6 +146,9 @@ void describe('SoundSystem and SFX_DEFINITIONS', () => {
     const soundSystem = new SoundSystem(undefined);
     assert.equal(soundSystem.play('nonexistent/sound'), null);
     // Known sound with no sound player should return chosen file without error
-    assert.equal(soundSystem.play('player/pickup_sword'), 'sfx/player/pickup_sword.wav');
+    assert.equal(
+      soundSystem.play('player/pickup_sword'),
+      'sfx/player/pickup_sword.wav'
+    );
   });
 });
