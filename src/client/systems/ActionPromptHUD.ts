@@ -188,18 +188,6 @@ export class ActionPromptHUD {
         ease: 'Sine.Out',
       });
     }
-
-    const animationWindow = this.scene.game.canvas.ownerDocument.defaultView;
-    if (animationWindow) {
-      animationWindow.requestAnimationFrame(() => {
-        this.layout();
-        this.positionRows();
-        if (this.currentOptions) {
-          this.buildRows(this.currentOptions);
-          this.positionRows();
-        }
-      });
-    }
   }
 
   hide(): void {
