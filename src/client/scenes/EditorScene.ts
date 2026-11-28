@@ -144,10 +144,24 @@ export class EditorScene extends Phaser.Scene {
       x: number,
       color: number,
       action: () => void,
-      width: number
+      minimumWidth: number
     ) => {
+      const labelText = this.add
+        .text(x + 40, 29, label, {
+          color: '#ffffff',
+          fontFamily: 'Arial, Helvetica, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+        })
+        .setOrigin(0, 0.5)
+        .setScrollFactor(0)
+        .setDepth(102);
+      const buttonWidth = Math.max(
+        minimumWidth,
+        Math.ceil(labelText.width + 52)
+      );
       const background = this.add
-        .rectangle(x, 10, width, 38, color, 1)
+        .rectangle(x, 10, buttonWidth, 38, color, 1)
         .setOrigin(0, 0)
         .setScrollFactor(0)
         .setDepth(101)
@@ -196,62 +210,58 @@ export class EditorScene extends Phaser.Scene {
         iconGraphics.lineBetween(x + 24, 20, x + 29, 25);
         iconGraphics.lineBetween(x + 29, 25, x + 26, 25);
       }
-      const labelText = this.add
-        .text(x + 40, 29, label, {
-          color: '#ffffff',
-          fontFamily: 'Arial, Helvetica, sans-serif',
-          fontSize: '15px',
-          fontStyle: 'bold',
-        })
-        .setOrigin(0, 0.5)
-        .setScrollFactor(0)
-        .setDepth(102);
       background.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (pointer.leftButtonDown()) {
           action();
         }
       });
 
-      return { background, iconGraphics, labelText };
+      return { background, iconGraphics, labelText, width: buttonWidth };
     };
+    const actionButtonGap = 8;
+    let actionButtonX = 385;
     const newButton = createActionButton(
       'new',
       'New',
-      385,
+      actionButtonX,
       0x475569,
       () => this.newMap(),
       72
     );
+    actionButtonX += newButton.width + actionButtonGap;
     const saveButton = createActionButton(
       'save',
       'Save',
-      465,
+      actionButtonX,
       0x15803d,
       () => {
         void this.saveMap();
       },
       72
     );
+    actionButtonX += saveButton.width + actionButtonGap;
     const saveAsButton = createActionButton(
       'saveAs',
       'Save As',
-      545,
+      actionButtonX,
       0x2563eb,
       () => {
         void this.saveMapAs();
       },
       92
     );
+    actionButtonX += saveAsButton.width + actionButtonGap;
     const browseButton = createActionButton(
       'open',
       'Browse',
-      645,
+      actionButtonX,
       0x0f766e,
       () => {
         void this.mapGallery?.open();
       },
       92
     );
+    actionButtonX += browseButton.width + actionButtonGap;
     const actionButtons = [newButton, saveButton, saveAsButton, browseButton];
     const galleryRoot = document.getElementById('map-gallery');
     if (!galleryRoot) {
@@ -277,7 +287,7 @@ export class EditorScene extends Phaser.Scene {
       ({ background }) => background
     );
     const actionStatusText = this.add
-      .text(748, 20, '', {
+      .text(actionButtonX + 4, 20, '', {
         color: '#166534',
         fontFamily: 'Arial, Helvetica, sans-serif',
         fontSize: '14px',
