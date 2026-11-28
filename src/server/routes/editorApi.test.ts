@@ -1,7 +1,13 @@
 /// <reference types="node" />
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -26,6 +32,43 @@ const validMap: MapData = {
 };
 
 void describe('Editor map save API', () => {
+  void it('lists available map JSON files in a stable order', async () => {
+    const temporaryDirectory = mkdtempSync(join(tmpdir(), 'blade-voyage-map-'));
+    const mapsDirectory = join(temporaryDirectory, 'maps');
+
+    try {
+      mkdirSync(mapsDirectory);
+      writeFileSync(join(mapsDirectory, '10.json'), JSON.stringify(validMap));
+      writeFileSync(join(mapsDirectory, '2.json'), JSON.stringify(validMap));
+      writeFileSync(join(mapsDirectory, 'notes.txt'), 'not a map');
+      mkdirSync(join(mapsDirectory, 'archive.json'));
+
+      const createEditorApi = await getCreateEditorApi();
+      const api = createEditorApi(mapsDirectory);
+      const response = await api.request('/maps');
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), ['2.json', '10.json']);
+    } finally {
+      rmSync(temporaryDirectory, { recursive: true, force: true });
+    }
+  });
+
+  void it('returns an empty list when no map directory exists', async () => {
+    const temporaryDirectory = mkdtempSync(join(tmpdir(), 'blade-voyage-map-'));
+
+    try {
+      const createEditorApi = await getCreateEditorApi();
+      const api = createEditorApi(join(temporaryDirectory, 'missing'));
+      const response = await api.request('/maps');
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), []);
+    } finally {
+      rmSync(temporaryDirectory, { recursive: true, force: true });
+    }
+  });
+
   void it('writes valid map data to a named JSON filename', async () => {
     const temporaryDirectory = mkdtempSync(join(tmpdir(), 'blade-voyage-map-'));
     const mapsDirectory = join(temporaryDirectory, 'public', 'assets', 'maps');

@@ -15,14 +15,175 @@
         background: #ffffff;
       }
 
+      body {
+        font-family: Arial, Helvetica, sans-serif;
+      }
+
       #editor-container canvas {
         image-rendering: crisp-edges;
         image-rendering: pixelated;
+      }
+
+      .map-gallery[hidden] {
+        display: none;
+      }
+
+      .map-gallery {
+        position: fixed;
+        z-index: 10;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: clamp(12px, 4vw, 40px);
+        background: rgb(15 23 42 / 72%);
+      }
+
+      .map-gallery-dialog {
+        display: flex;
+        width: min(100%, 1100px);
+        max-height: 100%;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        background: #f8fafc;
+        box-shadow: 0 24px 60px rgb(15 23 42 / 35%);
+      }
+
+      .map-gallery-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 22px;
+        border-bottom: 1px solid #cbd5e1;
+      }
+
+      .map-gallery-heading h1 {
+        margin: 0;
+        color: #0f172a;
+        font-size: 22px;
+      }
+
+      .map-gallery-heading p {
+        margin: 5px 0 0;
+        color: #475569;
+        font-size: 14px;
+      }
+
+      .map-gallery-close {
+        min-width: 40px;
+        min-height: 40px;
+        border: 1px solid #94a3b8;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 22px;
+        cursor: pointer;
+      }
+
+      .map-gallery-close:focus-visible,
+      .map-gallery-card:focus-visible {
+        outline: 3px solid #0f766e;
+        outline-offset: 3px;
+      }
+
+      .map-gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 16px;
+        overflow: auto;
+        padding: 20px;
+      }
+
+      .map-gallery-card {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        background: #ffffff;
+        color: #0f172a;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .map-gallery-card:hover:not(:disabled) {
+        border-color: #0f766e;
+        box-shadow: 0 4px 14px rgb(15 118 110 / 16%);
+      }
+
+      .map-gallery-preview {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border-radius: 6px;
+        background: #e2e8f0;
+        image-rendering: pixelated;
+      }
+
+      .map-gallery-title {
+        overflow-wrap: anywhere;
+        font-size: 16px;
+        font-weight: 700;
+      }
+
+      .map-gallery-details,
+      .map-gallery-error {
+        color: #475569;
+        font-size: 13px;
+      }
+
+      .map-gallery-card-unavailable {
+        cursor: default;
+      }
+
+      .map-gallery-error {
+        color: #b91c1c;
+      }
+
+      @media (max-width: 520px) {
+        .map-gallery-header {
+          padding: 14px;
+        }
+
+        .map-gallery-grid {
+          grid-template-columns: 1fr;
+          padding: 14px;
+        }
       }
     </style>
   </head>
   <body>
     <div id="editor-container"></div>
+    <section
+      id="map-gallery"
+      class="map-gallery"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="map-gallery-title"
+      hidden
+    >
+      <div class="map-gallery-dialog">
+        <header class="map-gallery-header">
+          <div class="map-gallery-heading">
+            <h1 id="map-gallery-title">Browse</h1>
+            <p id="map-gallery-status" aria-live="polite">Loading...</p>
+          </div>
+          <button
+            type="button"
+            class="map-gallery-close"
+            data-map-gallery-close
+            aria-label="Close browser"
+          >
+            ×
+          </button>
+        </header>
+        <div id="map-gallery-grid" class="map-gallery-grid"></div>
+      </div>
+    </section>
     <script type="module" src="./editor.ts"></script>
   </body>
 </html>

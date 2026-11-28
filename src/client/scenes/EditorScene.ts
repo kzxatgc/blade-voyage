@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { TILE_SIZE } from '../../shared/constants';
-import { isMapData } from '../../shared/mapData';
-import type { OffGridTile, TileLocation } from '../../shared/types';
+import type { MapData, OffGridTile, TileLocation } from '../../shared/types';
+import { MapGallery } from '../systems/MapGallery';
 import { Tilemap } from '../systems/Tilemap';
 
 export const EDITOR_SCENE_KEY = 'EditorScene';
@@ -30,6 +30,7 @@ export class EditorScene extends Phaser.Scene {
     { x: 6, y: 7, width: 23, height: 21 },
   ] as const;
   private readonly tilemap = new Tilemap();
+  private currentMapFilename: string | undefined;
   private depthToggleKey: Phaser.Input.Keyboard.Key | undefined;
   private gridToggleKey: Phaser.Input.Keyboard.Key | undefined;
   private shiftKey: Phaser.Input.Keyboard.Key | undefined;
@@ -58,6 +59,7 @@ export class EditorScene extends Phaser.Scene {
   private actionStatusText?: Phaser.GameObjects.Text;
   private zoomText?: Phaser.GameObjects.Text;
   private helpButton?: Phaser.GameObjects.Rectangle;
+  private mapGallery: MapGallery | undefined;
 
   constructor() {
     super(EDITOR_SCENE_KEY);
@@ -137,21 +139,20 @@ export class EditorScene extends Phaser.Scene {
     this.updateTileIcon();
 
     const createActionButton = (
-      icon: 'new' | 'save' | 'open',
+      icon: 'new' | 'save' | 'saveAs' | 'open',
+      label: string,
       x: number,
       color: number,
-      action: () => void
+      action: () => void,
+      width: number
     ) => {
       const background = this.add
-        .rectangle(x, 10, 40, 38, color, 1)
+        .rectangle(x, 10, width, 38, color, 1)
         .setOrigin(0, 0)
         .setScrollFactor(0)
         .setDepth(101)
         .setInteractive({ useHandCursor: true });
-      const iconGraphics = this.add
-        .graphics()
-        .setScrollFactor(0)
-        .setDepth(102);
+      const iconGraphics = this.add.graphics().setScrollFactor(0).setDepth(102);
       iconGraphics.lineStyle(2, 0xffffff, 1);
       if (icon === 'new') {
         iconGraphics.lineBetween(x + 10, 18, x + 24, 18);
@@ -164,7 +165,7 @@ export class EditorScene extends Phaser.Scene {
         iconGraphics.lineBetween(x + 13, 26, x + 21, 26);
         iconGraphics.lineBetween(x + 29, 30, x + 29, 40);
         iconGraphics.lineBetween(x + 24, 35, x + 34, 35);
-      } else if (icon === 'save') {
+      } else if (icon === 'save' || icon === 'saveAs') {
         iconGraphics.lineBetween(x + 10, 18, x + 27, 18);
         iconGraphics.lineBetween(x + 27, 18, x + 30, 21);
         iconGraphics.lineBetween(x + 30, 21, x + 30, 38);
@@ -177,7 +178,14 @@ export class EditorScene extends Phaser.Scene {
         iconGraphics.lineBetween(x + 25, 29, x + 25, 37);
         iconGraphics.lineBetween(x + 25, 37, x + 15, 37);
         iconGraphics.lineBetween(x + 15, 37, x + 15, 29);
-      } else {
+        if (icon === 'saveAs') {
+          iconGraphics.lineBetween(x + 25, 17, x + 31, 11);
+          iconGraphics.lineBetween(x + 31, 11, x + 35, 15);
+          iconGraphics.lineBetween(x + 35, 15, x + 29, 21);
+          iconGraphics.lineBetween(x + 29, 21, x + 25, 17);
+          iconGraphics.lineBetween(x + 26, 19, x + 23, 22);
+        }
+      } else if (icon === 'open') {
         iconGraphics.lineBetween(x + 9, 23, x + 17, 23);
         iconGraphics.lineBetween(x + 17, 23, x + 20, 27);
         iconGraphics.lineBetween(x + 20, 27, x + 31, 27);
@@ -188,26 +196,88 @@ export class EditorScene extends Phaser.Scene {
         iconGraphics.lineBetween(x + 24, 20, x + 29, 25);
         iconGraphics.lineBetween(x + 29, 25, x + 26, 25);
       }
+      const labelText = this.add
+        .text(x + 40, 29, label, {
+          color: '#ffffff',
+          fontFamily: 'Arial, Helvetica, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+        })
+        .setOrigin(0, 0.5)
+        .setScrollFactor(0)
+        .setDepth(102);
       background.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (pointer.leftButtonDown()) {
           action();
         }
       });
 
-      return { background, iconGraphics };
+      return { background, iconGraphics, labelText };
     };
-    const actionButtons = [
-      createActionButton('new', 385, 0x475569, () => this.newMap()),
-      createActionButton('save', 433, 0x15803d, () => {
+    const newButton = createActionButton(
+      'new',
+      'New',
+      385,
+      0x475569,
+      () => this.newMap(),
+      72
+    );
+    const saveButton = createActionButton(
+      'save',
+      'Save',
+      465,
+      0x15803d,
+      () => {
         void this.saveMap();
-      }),
-      createActionButton('open', 481, 0x1d4ed8, () => {
-        void this.loadMap();
-      }),
-    ];
-    this.editorActionButtons = actionButtons.map(({ background }) => background);
+      },
+      72
+    );
+    const saveAsButton = createActionButton(
+      'saveAs',
+      'Save As',
+      545,
+      0x2563eb,
+      () => {
+        void this.saveMapAs();
+      },
+      92
+    );
+    const browseButton = createActionButton(
+      'open',
+      'Browse',
+      645,
+      0x0f766e,
+      () => {
+        void this.mapGallery?.open();
+      },
+      92
+    );
+    const actionButtons = [newButton, saveButton, saveAsButton, browseButton];
+    const galleryRoot = document.getElementById('map-gallery');
+    if (!galleryRoot) {
+      throw new Error('Map gallery element is missing from the editor page.');
+    }
+    this.mapGallery = new MapGallery({
+      root: galleryRoot,
+      returnFocus: this.game.canvas,
+      createPreview: (data) => this.createMapThumbnail(data),
+      onSelect: (filename, data) => {
+        this.tilemap.loadFromData(data);
+        this.currentMapFilename = filename;
+        this.lastOffGridPos = undefined;
+        this.renderTilemap();
+        this.setActionStatus(`Loaded: ${filename}`, '#166534');
+      },
+    });
+    this.events.once('shutdown', () => {
+      this.mapGallery?.destroy();
+      this.mapGallery = undefined;
+    });
+    this.editorActionButtons = actionButtons.map(
+      ({ background }) => background
+    );
     const actionStatusText = this.add
-      .text(632, 20, '', {
+      .text(748, 20, '', {
         color: '#166534',
         fontFamily: 'Arial, Helvetica, sans-serif',
         fontSize: '14px',
@@ -318,6 +388,7 @@ export class EditorScene extends Phaser.Scene {
         background,
         iconGraphics,
       ]),
+      ...actionButtons.map(({ labelText }) => labelText),
       actionStatusText,
       zoomPanel,
       zoomText,
@@ -459,9 +530,7 @@ export class EditorScene extends Phaser.Scene {
       const horizontalOffset =
         tile.type === 'cannon' ? (TILE_SIZE - frame.width) / 2 : 0;
       const groundOffset =
-        tile.type === 'cannon'
-          ? Math.max(0, TILE_SIZE - frame.height)
-          : 0;
+        tile.type === 'cannon' ? Math.max(0, TILE_SIZE - frame.height) : 0;
       const image = this.add
         .image(
           tile.loc[0] * TILE_SIZE + horizontalOffset,
@@ -492,6 +561,133 @@ export class EditorScene extends Phaser.Scene {
           .setAlpha(alpha)
       );
     }
+  }
+
+  private createMapThumbnail(data: MapData) {
+    const width = 320;
+    const height = 180;
+    const padding = 8;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      throw new Error('Unable to create a map preview canvas.');
+    }
+
+    context.imageSmoothingEnabled = false;
+    context.fillStyle = '#dbeafe';
+    context.fillRect(0, 0, width, height);
+
+    const images: {
+      image: CanvasImageSource;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      alpha: number;
+      flipX: boolean;
+    }[] = [];
+    const addImage = (
+      textureKey: string,
+      x: number,
+      y: number,
+      alpha: number,
+      flipX = false
+    ) => {
+      const frame = this.textures.getFrame(textureKey);
+      const sourceImage = this.textures.get(textureKey).source[0]?.image;
+      if (!sourceImage) {
+        throw new Error(`Unable to load preview texture "${textureKey}".`);
+      }
+      images.push({
+        image: sourceImage,
+        x,
+        y,
+        width: frame.width,
+        height: frame.height,
+        alpha,
+        flipX,
+      });
+    };
+
+    for (const tile of data.off_grid_tiles) {
+      if (tile.depth === 'back') {
+        const frame = tile.status === 'animated' ? 0 : (tile.variant ?? 0);
+        addImage(`${tile.type}/${frame}`, tile.pos[0], tile.pos[1], 0.35);
+      }
+    }
+    for (const tile of Object.values(data.tiles)) {
+      const textureKey = `${tile.type}/${tile.variant}`;
+      const horizontalOffset =
+        tile.type === 'cannon'
+          ? (TILE_SIZE - this.textures.getFrame(textureKey).width) / 2
+          : 0;
+      const groundOffset =
+        tile.type === 'cannon'
+          ? Math.max(0, TILE_SIZE - this.textures.getFrame(textureKey).height)
+          : 0;
+      addImage(
+        textureKey,
+        tile.loc[0] * TILE_SIZE + horizontalOffset,
+        tile.loc[1] * TILE_SIZE + groundOffset,
+        1,
+        tile.type === 'cannon' && tile.variant === 0
+      );
+    }
+    for (const tile of data.off_grid_tiles) {
+      if (tile.depth === 'front') {
+        const frame = tile.status === 'animated' ? 0 : (tile.variant ?? 0);
+        addImage(`${tile.type}/${frame}`, tile.pos[0], tile.pos[1], 1);
+      }
+    }
+
+    if (images.length === 0) {
+      context.fillStyle = '#475569';
+      context.font = '14px Arial, Helvetica, sans-serif';
+      context.textAlign = 'center';
+      context.fillText('Empty map', width / 2, height / 2);
+      return canvas;
+    }
+
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    for (const image of images) {
+      minX = Math.min(minX, image.x);
+      minY = Math.min(minY, image.y);
+      maxX = Math.max(maxX, image.x + image.width);
+      maxY = Math.max(maxY, image.y + image.height);
+    }
+    const mapWidth = Math.max(1, maxX - minX);
+    const mapHeight = Math.max(1, maxY - minY);
+    const scale = Math.min(
+      (width - padding * 2) / mapWidth,
+      (height - padding * 2) / mapHeight
+    );
+    const offsetX = (width - mapWidth * scale) / 2;
+    const offsetY = (height - mapHeight * scale) / 2;
+
+    for (const image of images) {
+      const drawX = offsetX + (image.x - minX) * scale;
+      const drawY = offsetY + (image.y - minY) * scale;
+      const drawWidth = image.width * scale;
+      const drawHeight = image.height * scale;
+      context.globalAlpha = image.alpha;
+      if (image.flipX) {
+        context.save();
+        context.translate(drawX + drawWidth, drawY);
+        context.scale(-1, 1);
+        context.drawImage(image.image, 0, 0, drawWidth, drawHeight);
+        context.restore();
+      } else {
+        context.drawImage(image.image, drawX, drawY, drawWidth, drawHeight);
+      }
+    }
+    context.globalAlpha = 1;
+
+    return canvas;
   }
 
   private handlePointerDown(
@@ -690,11 +886,7 @@ export class EditorScene extends Phaser.Scene {
         this.tileVariant = 0;
       } else {
         const variantCount =
-          category.name === 'cannon'
-            ? 2
-            : category.name === 'grass'
-              ? 16
-              : 4;
+          category.name === 'cannon' ? 2 : category.name === 'grass' ? 16 : 4;
         this.tileVariant =
           (this.tileVariant + direction + variantCount) % variantCount;
       }
@@ -848,22 +1040,31 @@ export class EditorScene extends Phaser.Scene {
       this.tilemap.offGridTiles.length > 0;
     if (
       hasTiles &&
-      !window.confirm('Start a new map? All current tiles will be cleared.')
+      !window.confirm('Start a new layout? All current tiles will be cleared.')
     ) {
       return;
     }
 
     this.tilemap.loadFromData({ tiles: {}, off_grid_tiles: [] });
+    this.currentMapFilename = undefined;
     this.lastOffGridPos = undefined;
     this.renderTilemap();
-    this.setActionStatus('New map', '#334155');
+    this.setActionStatus('New layout', '#334155');
   }
 
   private async saveMap() {
-    const mapName = window.prompt(
-      'Name this map:',
-      ''
-    );
+    const filename = this.currentMapFilename;
+    if (!filename) {
+      await this.saveMapAs();
+      return;
+    }
+
+    await this.saveMapToFile(filename, true);
+  }
+
+  private async saveMapAs() {
+    const currentName = this.currentMapFilename?.replace(/\.json$/i, '') ?? '';
+    const mapName = window.prompt('Save as:', currentName);
     if (mapName === null || !mapName.trim()) {
       return;
     }
@@ -871,12 +1072,16 @@ export class EditorScene extends Phaser.Scene {
     const filename = this.getMapFilename(mapName);
     if (!filename) {
       console.error(
-        'Invalid map name. Use letters, numbers, spaces, hyphens, or underscores.'
+        'Invalid filename. Use letters, numbers, spaces, hyphens, or underscores.'
       );
-      this.setActionStatus('Invalid map name', '#b91c1c');
+      this.setActionStatus('Invalid filename', '#b91c1c');
       return;
     }
 
+    await this.saveMapToFile(filename, false);
+  }
+
+  private async saveMapToFile(filename: string, overwrite: boolean) {
     this.setActionStatus('Saving...', '#334155');
 
     try {
@@ -887,8 +1092,8 @@ export class EditorScene extends Phaser.Scene {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ filename, data, overwrite }),
         });
-      let response = await sendSaveRequest(false);
-      if (response.status === 409) {
+      let response = await sendSaveRequest(overwrite);
+      if (response.status === 409 && !overwrite) {
         if (!window.confirm(`"${filename}" already exists. Overwrite it?`)) {
           this.setActionStatus('Save canceled', '#334155');
           return;
@@ -903,55 +1108,12 @@ export class EditorScene extends Phaser.Scene {
         );
       }
 
+      this.currentMapFilename = filename;
       console.log(`Map saved to ${filename}!`);
       this.setActionStatus(`Saved: ${filename}`, '#166534');
     } catch (error) {
       console.error(`Failed to save map "${filename}".`, error);
       this.setActionStatus('Save failed', '#b91c1c');
-    }
-  }
-
-  private async loadMap() {
-    const filename = window.prompt(
-      'Enter a map name or filename to load:',
-      ''
-    );
-    if (filename === null) {
-      return;
-    }
-    const mapFilename = this.getMapFilename(filename);
-    if (!mapFilename) {
-      console.error(
-        'Invalid map name. Use letters, numbers, spaces, hyphens, or underscores.'
-      );
-      this.setActionStatus('Invalid map filename', '#b91c1c');
-      return;
-    }
-
-    this.setActionStatus('Loading...', '#334155');
-    try {
-      const response = await fetch(
-        `/assets/maps/${encodeURIComponent(mapFilename)}`
-      );
-      if (!response.ok) {
-        throw new Error(
-          `Map load failed with status ${response.status} for "${mapFilename}".`
-        );
-      }
-
-      const data: unknown = await response.json();
-      if (!isMapData(data)) {
-        throw new Error(`Map "${mapFilename}" contains invalid map data.`);
-      }
-
-      this.tilemap.loadFromData(data);
-      this.lastOffGridPos = undefined;
-      this.renderTilemap();
-      console.log(`Map loaded from ${mapFilename}!`);
-      this.setActionStatus(`Loaded: ${mapFilename}`, '#166534');
-    } catch (error) {
-      console.error(`Failed to load map "${mapFilename}".`, error);
-      this.setActionStatus('Load failed', '#b91c1c');
     }
   }
 

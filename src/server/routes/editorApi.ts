@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
@@ -12,6 +12,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function createEditorApi(mapsDirectory = defaultMapsDirectory) {
   const api = new Hono();
+
+  api.get('/maps', (context) => {
+    let entries;
+    try {
+      entries = readdirSync(mapsDirectory, { withFileTypes: true });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'ENOENT'
+      ) {
+        return context.json([]);
+      }
+
+      console.error('Failed to list editor maps.', error);
+      return context.json({ error: 'Failed to list maps.' }, 500);
+    }
+
+    const filenames = entries
+      .filter(
+        (entry) => entry.isFile() && /^[a-zA-Z0-9_-]+\.json$/.test(entry.name)
+      )
+      .map((entry) => entry.name)
+      .sort((left, right) =>
+        left.localeCompare(right, undefined, { numeric: true })
+      );
+
+    return context.json(filenames);
+  });
 
   api.post('/save-map', async (context) => {
     let body: unknown;
