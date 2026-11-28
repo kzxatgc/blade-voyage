@@ -48,6 +48,19 @@ const LEVEL_CARD_POINTER_OUT_DURATION_MS = 120;
 const LEVEL_PICKER_ENTRANCE_DURATION_MS = 800;
 const SOUND_BUTTON_ENTRANCE_LEAD_MS = 500;
 const SOUND_BUTTON_ENTRANCE_DURATION_MS = 600;
+const DAILY_BUTTON_LABEL = 'DAILY CHALLENGE';
+const DAILY_BUTTON_MAX_WIDTH = 432;
+const DAILY_BUTTON_MAX_HEIGHT = 68;
+const DAILY_BUTTON_TEXT_BASE_SIZE = 36;
+const DAILY_BUTTON_TEXT_MEASURE_SIZE = 16;
+const DAILY_BUTTON_TEXT_WIDTH_FACTOR = 0.88;
+const DAILY_BUTTON_TEXT_HEIGHT_FACTOR = 0.64;
+const DAILY_BUTTON_ENTRANCE_DURATION_MS = 500;
+const DAILY_BUTTON_IDLE_SCALE = 1.035;
+const DAILY_BUTTON_IDLE_DURATION_MS = 900;
+const DAILY_BUTTON_PRESS_SCALE = 0.96;
+const LEVEL_PICKER_PANEL_HORIZONTAL_INSET = 0.01;
+const LEVEL_PICKER_PANEL_VERTICAL_INSET = 0.01;
 
 type PageArrow = {
   container: Phaser.GameObjects.Container;
@@ -61,6 +74,13 @@ export class LevelSelectScene extends Phaser.Scene {
   private previousArrow?: PageArrow;
   private nextArrow?: PageArrow;
   private levelPickerGroup!: Phaser.GameObjects.Container;
+  private dailyButton?: Phaser.GameObjects.Container;
+  private dailyButtonLeft?: Phaser.GameObjects.Image;
+  private dailyButtonMiddle?: Phaser.GameObjects.Image;
+  private dailyButtonRight?: Phaser.GameObjects.Image;
+  private dailyButtonText?: Phaser.GameObjects.BitmapText;
+  private dailyButtonHitTarget?: Phaser.GameObjects.Rectangle;
+  private dailyButtonPulseTween?: Phaser.Tweens.Tween;
   private soundHitTarget?: Phaser.GameObjects.Rectangle;
   private soundIcon?: Phaser.GameObjects.Image;
   private soundEnabled = true;
@@ -118,9 +138,33 @@ export class LevelSelectScene extends Phaser.Scene {
       .setDepth(0);
     const panel = this.add
       .image(centerX, centerY, 'touch-settings-panel')
-      .setDisplaySize(panelWidth, panelHeight)
+      .setDisplaySize(
+        panelWidth * (1 - 2 * LEVEL_PICKER_PANEL_HORIZONTAL_INSET),
+        panelHeight * (1 - 2 * LEVEL_PICKER_PANEL_VERTICAL_INSET)
+      )
       .setDepth(0);
     this.levelPickerGroup.add(panel);
+    this.dailyButton = this.add
+      .container(0, 0)
+      .setScrollFactor(0)
+      .setDepth(8);
+    this.dailyButtonLeft = this.add.image(0, 0, 'daily-button-left');
+    this.dailyButtonMiddle = this.add.image(0, 0, 'daily-button-middle');
+    this.dailyButtonRight = this.add.image(0, 0, 'daily-button-right');
+    this.dailyButtonText = this.add
+      .bitmapText(0, 0, 'touch-settings-font', DAILY_BUTTON_LABEL, 16)
+      .setOrigin(0.5);
+    this.dailyButtonHitTarget = this.add
+      .rectangle(0, 0, 1, 1, 0xffffff, 0.001)
+      .setInteractive({ useHandCursor: true });
+    this.dailyButton.add([
+      this.dailyButtonLeft,
+      this.dailyButtonMiddle,
+      this.dailyButtonRight,
+      this.dailyButtonText,
+      this.dailyButtonHitTarget,
+    ]);
+    this.bindDailyButton();
 
     this.soundHitTarget = this.add
       .rectangle(
@@ -150,11 +194,14 @@ export class LevelSelectScene extends Phaser.Scene {
     this.scale.on('resize', this.layoutResponsiveUI, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.layoutResponsiveUI, this);
+      this.dailyButtonPulseTween?.stop();
     });
     this.layoutResponsiveUI();
     if (data.skipEntrance || openOnLevelNumber !== undefined) {
+      this.dailyButton?.setVisible(true);
       this.soundHitTarget?.setVisible(true);
       this.soundIcon?.setVisible(true);
+      this.startDailyButtonIdleAnimation();
       if (openOnLevelNumber !== undefined) {
         const focus = this.levelCardCenters.get(openOnLevelNumber);
         if (!focus) {
@@ -168,6 +215,7 @@ export class LevelSelectScene extends Phaser.Scene {
     }
 
     this.input.enabled = false;
+    this.dailyButton?.setVisible(false);
     this.time.delayedCall(
       LEVEL_PICKER_ENTRANCE_DURATION_MS - SOUND_BUTTON_ENTRANCE_LEAD_MS,
       this.playSoundButtonEntrance,
@@ -368,7 +416,8 @@ export class LevelSelectScene extends Phaser.Scene {
       (panelWidth - columns * boxDisplaySize - 2 * outerMarginX) /
       (columns - 1);
     const gapY =
-      (panelHeight - rows * boxDisplaySize - 2 * outerMarginY) / (rows - 1);
+      (panelHeight - rows * boxDisplaySize - 2 * outerMarginY) /
+      (rows - 1);
     const firstX = panelLeft + outerMarginX + boxDisplaySize / 2;
     const firstY = panelTop + outerMarginY + boxDisplaySize / 2;
 
@@ -396,7 +445,9 @@ export class LevelSelectScene extends Phaser.Scene {
   private layoutResponsiveUI(): void {
     const { width, height } = this.scale;
     const panelWidth = Math.min(width - 72, PANEL_WIDTH);
+    const panelHeight = Math.min(height - 48, PANEL_HEIGHT);
     const panelSide = (width - panelWidth) / 2;
+    const panelTop = (height - panelHeight) / 2;
     const unitScale = this.getCanvasUnitScale();
     const navButtonSize = Math.max(
       NAV_BUTTON_BASE_SIZE,
@@ -434,8 +485,198 @@ export class LevelSelectScene extends Phaser.Scene {
       this.nextArrow.container,
     ]);
 
+    this.layoutDailyButton(panelWidth, panelTop, unitScale);
     this.layoutSoundControl();
     this.renderPage();
+  }
+
+  private layoutDailyButton(
+    panelWidth: number,
+    panelTop: number,
+    unitScale: number
+  ): void {
+    const button = this.dailyButton;
+    const left = this.dailyButtonLeft;
+    const middle = this.dailyButtonMiddle;
+    const right = this.dailyButtonRight;
+    const text = this.dailyButtonText;
+    const hitTarget = this.dailyButtonHitTarget;
+    if (
+      !button ||
+      !left ||
+      !middle ||
+      !right ||
+      !text ||
+      !hitTarget
+    ) {
+      return;
+    }
+
+    const buttonWidth = Math.min(
+      panelWidth * 0.7,
+      DAILY_BUTTON_MAX_WIDTH * unitScale
+    );
+    const topInset = 8 * unitScale;
+    const containerGap = 8 * unitScale;
+    const availableButtonHeight = Math.max(
+      0,
+      panelTop - topInset - containerGap
+    );
+    const buttonHeight = Math.min(
+      DAILY_BUTTON_MAX_HEIGHT * unitScale,
+      availableButtonHeight
+    );
+    const edgeWidth = Math.min(buttonHeight, buttonWidth / 3);
+    const centerWidth = buttonWidth - edgeWidth * 2;
+    const buttonY = panelTop - containerGap - buttonHeight / 2;
+
+    left
+      .setDisplaySize(edgeWidth, buttonHeight)
+      .setPosition(-buttonWidth / 2 + edgeWidth / 2, 0);
+    middle.setDisplaySize(centerWidth, buttonHeight).setPosition(0, 0);
+    right
+      .setDisplaySize(edgeWidth, buttonHeight)
+      .setPosition(buttonWidth / 2 - edgeWidth / 2, 0);
+    text.setScale(1).setFontSize(DAILY_BUTTON_TEXT_MEASURE_SIZE);
+    const fittedFontSize = Math.min(
+      DAILY_BUTTON_TEXT_BASE_SIZE * unitScale,
+      (buttonWidth *
+        DAILY_BUTTON_TEXT_WIDTH_FACTOR *
+        DAILY_BUTTON_TEXT_MEASURE_SIZE) /
+        text.width,
+      (buttonHeight *
+        DAILY_BUTTON_TEXT_HEIGHT_FACTOR *
+        DAILY_BUTTON_TEXT_MEASURE_SIZE) /
+        text.height
+    );
+    text.setFontSize(Math.max(1, fittedFontSize));
+    hitTarget.setSize(buttonWidth, buttonHeight).setInteractive({
+      useHandCursor: true,
+    });
+    button.setPosition(this.scale.width / 2, buttonY);
+  }
+
+  private bindDailyButton(): void {
+    const button = this.dailyButton;
+    const hitTarget = this.dailyButtonHitTarget;
+    if (!button || !hitTarget) {
+      return;
+    }
+
+    let pressedPointerId: number | undefined;
+    hitTarget.on('pointerover', () => {
+      if (this.isStartingLevel) {
+        return;
+      }
+
+      this.dailyButtonPulseTween?.stop();
+      this.tweens.killTweensOf(button);
+      this.tweens.add({
+        targets: button,
+        scaleX: LEVEL_CARD_HOVER_SCALE_FACTOR,
+        scaleY: LEVEL_CARD_HOVER_SCALE_FACTOR,
+        duration: LEVEL_CARD_HOVER_DURATION_MS,
+        ease: 'Sine.Out',
+      });
+    });
+    hitTarget.on('pointerout', (pointer: Phaser.Input.Pointer) => {
+      if (pressedPointerId === pointer.id) {
+        pressedPointerId = undefined;
+      }
+      this.dailyButtonPulseTween?.stop();
+      this.tweens.killTweensOf(button);
+      this.tweens.add({
+        targets: button,
+        scaleX: 1,
+        scaleY: 1,
+        duration: DAILY_BUTTON_IDLE_DURATION_MS,
+        ease: 'Sine.InOut',
+        onComplete: () => this.startDailyButtonIdleAnimation(),
+      });
+    });
+    hitTarget.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (pressedPointerId !== undefined || this.isStartingLevel) {
+        return;
+      }
+
+      pressedPointerId = pointer.id;
+      this.dailyButtonPulseTween?.stop();
+      this.tweens.killTweensOf(button);
+      this.tweens.add({
+        targets: button,
+        scaleX: DAILY_BUTTON_PRESS_SCALE,
+        scaleY: DAILY_BUTTON_PRESS_SCALE,
+        duration: LEVEL_CARD_PRESS_DURATION_MS,
+        ease: 'Sine.Out',
+      });
+    });
+    hitTarget.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (pressedPointerId !== pointer.id) {
+        return;
+      }
+      pressedPointerId = undefined;
+      this.playUiClick();
+      this.startDailyChallenge();
+    });
+    hitTarget.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      if (pressedPointerId === pointer.id) {
+        pressedPointerId = undefined;
+      }
+      this.dailyButtonPulseTween?.stop();
+      this.tweens.killTweensOf(button);
+      this.tweens.add({
+        targets: button,
+        scaleX: 1,
+        scaleY: 1,
+        duration: DAILY_BUTTON_IDLE_DURATION_MS,
+        ease: 'Sine.InOut',
+        onComplete: () => this.startDailyButtonIdleAnimation(),
+      });
+    });
+  }
+
+  private startDailyButtonIdleAnimation(): void {
+    const button = this.dailyButton;
+    if (!button || this.isStartingLevel) {
+      return;
+    }
+
+    this.dailyButtonPulseTween?.stop();
+    this.tweens.killTweensOf(button);
+    button.setScale(1);
+    this.dailyButtonPulseTween = this.tweens.add({
+      targets: button,
+      scaleX: DAILY_BUTTON_IDLE_SCALE,
+      scaleY: DAILY_BUTTON_IDLE_SCALE,
+      duration: DAILY_BUTTON_IDLE_DURATION_MS,
+      ease: 'Sine.InOut',
+      yoyo: true,
+      repeat: -1,
+    });
+  }
+
+  private startDailyChallenge(): void {
+    const button = this.dailyButton;
+    if (!button || this.isStartingLevel || this.irisTransition.isActive) {
+      return;
+    }
+
+    this.isStartingLevel = true;
+    this.dailyButtonPulseTween?.stop();
+    this.tweens.killTweensOf(button);
+    button.setScale(1);
+    const transitionStarted = this.irisTransition.startClosing(
+      { x: button.x, y: button.y },
+      () => {
+        this.scene.start('Game', {
+          dailyChallenge: true,
+          openIris: true,
+        });
+      }
+    );
+    if (!transitionStarted) {
+      this.isStartingLevel = false;
+    }
   }
 
   private playEntranceAnimation(): void {
@@ -449,6 +690,29 @@ export class LevelSelectScene extends Phaser.Scene {
       alpha: 1,
       duration: LEVEL_PICKER_ENTRANCE_DURATION_MS,
       ease: 'Back.Out',
+      onComplete: () => this.playDailyButtonEntrance(),
+    });
+  }
+
+  private playDailyButtonEntrance(): void {
+    const button = this.dailyButton;
+    if (!button) {
+      this.input.enabled = true;
+      return;
+    }
+
+    const targetY = button.y;
+    button.setY(-this.scale.height).setAlpha(0).setVisible(true);
+    this.tweens.add({
+      targets: button,
+      y: targetY,
+      alpha: 1,
+      duration: DAILY_BUTTON_ENTRANCE_DURATION_MS,
+      ease: 'Cubic.Out',
+      onComplete: () => {
+        this.startDailyButtonIdleAnimation();
+        this.input.enabled = true;
+      },
     });
   }
 
@@ -472,7 +736,6 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private playSoundButtonEntrance(): void {
     if (!this.soundIcon || !this.soundHitTarget) {
-      this.input.enabled = true;
       return;
     }
 
@@ -486,9 +749,6 @@ export class LevelSelectScene extends Phaser.Scene {
       y: soundY,
       duration: SOUND_BUTTON_ENTRANCE_DURATION_MS,
       ease: 'Sine.Out',
-      onComplete: () => {
-        this.input.enabled = true;
-      },
     });
   }
 

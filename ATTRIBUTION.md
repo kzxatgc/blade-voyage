@@ -16,6 +16,7 @@ This document records credits for assets used in this project.
 - The blue Frenzy Potion uses seven `Blue Potion` animation frames.
 - The green shield potion uses seven `Green Bottle` animation frames.
 - The Level Select cards use frame 1 of the Wood and Paper UI Yellow Button sprites, with numerals recolored to match its `#33323D` border and thickened with one-pixel dilation.
+- The Level Select "DAILY CHALLENGE" button uses sprites `2.png` through `4.png` from the first row of the Wood and Paper UI Yellow Button set as a three-part frame, with its label rendered in the shared Big Text bitmap font and a gentle pulse animation.
 - The Level Select navigation controls use the same button sprite with the Vecteezy Pixel Art Red Arrow, background removed, rotated rightward, and recolored to match its `#33323D` border; the previous-page arrow is mirrored. The supplied Vecteezy Free License notice requires credit to [Vecteezy.com](https://www.vecteezy.com/).
 - The health-potion pickup effect uses four `Potion Effect (4 items)` animation frames.
 - The Frenzy pickup effect uses gold recolors of those four `Potion Effect (4 items)` frames.

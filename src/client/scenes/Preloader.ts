@@ -92,6 +92,18 @@ export class Preloader extends Scene {
       'img/ui/title/next-button-pressed.png'
     );
     this.load.image('level-box', 'img/ui/level-select/level-box.png');
+    this.load.image(
+      'daily-button-left',
+      'img/ui/daily-button/left.png'
+    );
+    this.load.image(
+      'daily-button-middle',
+      'img/ui/daily-button/middle.png'
+    );
+    this.load.image(
+      'daily-button-right',
+      'img/ui/daily-button/right.png'
+    );
     this.load.spritesheet(
       'level-digits',
       'img/ui/level-select/level-digits.png',

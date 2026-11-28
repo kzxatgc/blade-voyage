@@ -104,6 +104,9 @@ import {
   type ActionPromptOptions,
 } from '../systems/ActionPromptHUD';
 
+const DAILY_CHALLENGE_MAP_FILE = 'maps/daily-01.json';
+const DAILY_CHALLENGE_MAP_CACHE_KEY = 'daily-challenge-map-01';
+
 const TILE_ANIMATION_TYPES = [
   'palm_tree/front/left',
   'palm_tree/front/regular',
@@ -200,6 +203,7 @@ export class Game extends Phaser.Scene {
     height: number;
   }[] = [];
   private selectedLevelNumber = 1;
+  private isDailyChallenge = false;
   private levelTransitionScheduled = false;
   private levelTransitionTimer: Phaser.Time.TimerEvent | undefined;
   private swordKickQuestionMarkTimer: Phaser.Time.TimerEvent | undefined;
@@ -482,11 +486,23 @@ export class Game extends Phaser.Scene {
     this.healthIndicatorZoom = 0;
     this.settingsPaused = false;
     this.tickAccumulator = 0;
+    this.isDailyChallenge = false;
     this.openIrisOnStart =
       typeof data === 'object' &&
       data !== null &&
       'openIris' in data &&
       data.openIris === true;
+    if (
+      typeof data === 'object' &&
+      data !== null &&
+      'dailyChallenge' in data &&
+      data.dailyChallenge === true
+    ) {
+      this.selectedLevelNumber = 1;
+      this.isDailyChallenge = true;
+      return;
+    }
+
     if (typeof data !== 'object' || data === null || !('levelNumber' in data)) {
       this.selectedLevelNumber = 1;
       return;
@@ -511,13 +527,18 @@ export class Game extends Phaser.Scene {
       throw new Error(`Level ${this.selectedLevelNumber} is not configured.`);
     }
 
-    const cacheKey = getLevelMapCacheKey(level.number);
+    const mapFile = this.isDailyChallenge
+      ? DAILY_CHALLENGE_MAP_FILE
+      : level.mapFile;
+    const cacheKey = this.isDailyChallenge
+      ? DAILY_CHALLENGE_MAP_CACHE_KEY
+      : getLevelMapCacheKey(level.number);
     if (this.cache.json.exists(cacheKey)) {
       return;
     }
 
     this.load.setPath('../assets');
-    this.load.json(cacheKey, level.mapFile);
+    this.load.json(cacheKey, mapFile);
   }
 
   create() {
@@ -597,12 +618,17 @@ export class Game extends Phaser.Scene {
     if (!level) {
       throw new Error(`Level ${this.selectedLevelNumber} is not configured.`);
     }
+    const mapFile = this.isDailyChallenge
+      ? DAILY_CHALLENGE_MAP_FILE
+      : level.mapFile;
     const mapData: unknown = this.cache.json.get(
-      getLevelMapCacheKey(this.selectedLevelNumber)
+      this.isDailyChallenge
+        ? DAILY_CHALLENGE_MAP_CACHE_KEY
+        : getLevelMapCacheKey(this.selectedLevelNumber)
     );
     if (!isMapData(mapData)) {
       throw new Error(
-        `The map for level ${this.selectedLevelNumber} at /assets/${level.mapFile} is missing or invalid.`
+        `The map for level ${this.selectedLevelNumber} at /assets/${mapFile} is missing or invalid.`
       );
     }
 
@@ -693,9 +719,11 @@ export class Game extends Phaser.Scene {
       },
       returnToLevelPicker: (focus) => this.returnToLevelPicker(focus),
       levelLabel:
-        this.selectedLevelNumber === ENDING_LEVEL.number
-          ? 'ALL LEVEL CLEARED!'
-          : `LV ${String(this.selectedLevelNumber).padStart(2, '0')}`,
+        this.isDailyChallenge
+          ? "TODAY'S VOYAGE"
+          : this.selectedLevelNumber === ENDING_LEVEL.number
+            ? 'ALL LEVEL CLEARED!'
+            : `LV ${String(this.selectedLevelNumber).padStart(2, '0')}`,
     });
 
     const spawnResult = spawnEntities(
@@ -1778,10 +1806,14 @@ export class Game extends Phaser.Scene {
     }
 
     this.levelTransitionScheduled = true;
-    const nextLevel = getNextLevel(this.selectedLevelNumber);
     this.levelTransitionTimer = this.time.delayedCall(1000, () => {
       this.levelTransitionTimer = undefined;
       if (this.playerEntity?.dead || this.deathTransitionScheduled) {
+        return;
+      }
+
+      if (this.isDailyChallenge) {
+        this.returnToLevelPicker(this.getPlayerScreenFocus());
         return;
       }
 
@@ -1789,6 +1821,7 @@ export class Game extends Phaser.Scene {
       if (!transition) {
         throw new Error('The game iris transition was not initialized.');
       }
+      const nextLevel = getNextLevel(this.selectedLevelNumber);
       transition.startClosing(this.getPlayerScreenFocus(), () => {
         this.scene.restart({
           levelNumber: nextLevel.number,
@@ -1820,7 +1853,9 @@ export class Game extends Phaser.Scene {
       this.getPlayerScreenFocus(),
       () => {
         this.scene.restart({
-          levelNumber: this.selectedLevelNumber,
+          ...(this.isDailyChallenge
+            ? { dailyChallenge: true }
+            : { levelNumber: this.selectedLevelNumber }),
           openIris: true,
         });
       }
