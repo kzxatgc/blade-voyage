@@ -64,6 +64,7 @@ export const RENDER_DEPTH = {
   HUD: 11,
   HUD_OVERLAY: 12,
   HUD_MODAL: 13,
+  HUD_RESULT: 14,
 } as const;
 
 export const HEART_COLORS: RgbColor[] = [

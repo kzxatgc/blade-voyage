@@ -58,4 +58,49 @@ void describe('Daily challenge run metrics', () => {
       /must be non-negative/
     );
   });
+
+  void it('applies exponential time decay and a compounding retry factor', async () => {
+    const { calculateDailyChallengeScore } = await import(dailyRunUrl);
+
+    assert.deepEqual(
+      calculateDailyChallengeScore({
+        activePlayTimeMs: 0,
+        retries: 0,
+      }),
+      {
+        timeMultiplier: 1,
+        retryMultiplier: 1,
+        total: 100_000,
+      }
+    );
+
+    const score = calculateDailyChallengeScore({
+      activePlayTimeMs: 30_000,
+      retries: 1,
+    });
+    assert.deepEqual(
+      score,
+      {
+        timeMultiplier: Math.pow(0.5, 0.25),
+        retryMultiplier: 0.8,
+        total: 67_272,
+      }
+    );
+
+    assert.equal(
+      calculateDailyChallengeScore({
+        activePlayTimeMs: 120_000,
+        retries: 2,
+      }).total,
+      32_000
+    );
+  });
+
+  void it('formats active play time as minutes and seconds', async () => {
+    const { formatDailyChallengeTime } = await import(dailyRunUrl);
+
+    assert.equal(formatDailyChallengeTime(0), '00M 00S');
+    assert.equal(formatDailyChallengeTime(65_900), '01M 05S');
+    assert.equal(formatDailyChallengeTime(3_600_000), '60M 00S');
+  });
 });

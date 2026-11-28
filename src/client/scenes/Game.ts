@@ -103,6 +103,7 @@ import { FRENZY_DURATION_TICKS } from '../systems/Attack';
 import { getTimedEffectWarningAlpha } from '../systems/TimedEffectWarning';
 import { shouldShowAttackCooldownIndicator } from '../systems/AttackCooldownHud';
 import { IrisTransition, type IrisFocus } from '../systems/IrisTransition';
+import { DailyResultPanel } from '../systems/DailyResultPanel';
 import {
   getResponsiveSettingsScale,
   SETTINGS_BUTTON_MARGIN_CSS,
@@ -212,6 +213,7 @@ export class Game extends Phaser.Scene {
   }[] = [];
   private selectedLevelNumber = 1;
   private isDailyChallenge = false;
+  private dailyResultPanel: DailyResultPanel | undefined;
   private dailyRunMetrics: DailyChallengeRunMetrics = {
     activePlayTimeMs: 0,
     retries: 0,
@@ -472,6 +474,8 @@ export class Game extends Phaser.Scene {
 
   init(data: unknown): void {
     this.levelTransitionScheduled = false;
+    this.dailyResultPanel?.destroy();
+    this.dailyResultPanel = undefined;
     this.levelTransitionTimer?.remove(false);
     this.levelTransitionTimer = undefined;
     this.swordKickQuestionMarkTimer?.remove(false);
@@ -595,6 +599,9 @@ export class Game extends Phaser.Scene {
       Phaser.Input.Keyboard.KeyCodes.L
     );
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.dailyResultPanel) {
+        return;
+      }
       if (pointer.wasTouch) {
         return;
       }
@@ -616,6 +623,9 @@ export class Game extends Phaser.Scene {
         _deltaX: number,
         deltaY: number
       ) => {
+        if (this.dailyResultPanel) {
+          return;
+        }
         const wheelEvent = pointer.event as WheelEvent | undefined;
         if (wheelEvent?.ctrlKey) {
           wheelEvent.preventDefault?.();
@@ -764,6 +774,9 @@ export class Game extends Phaser.Scene {
     }
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (this.dailyResultPanel) {
+        return;
+      }
       if (
         event.code === 'KeyA' ||
         event.code === 'ArrowLeft' ||
@@ -791,6 +804,9 @@ export class Game extends Phaser.Scene {
     });
 
     this.input.keyboard?.on('keyup', (event: KeyboardEvent) => {
+      if (this.dailyResultPanel) {
+        return;
+      }
       if (
         event.code === 'KeyA' ||
         event.code === 'ArrowLeft' ||
@@ -972,6 +988,9 @@ export class Game extends Phaser.Scene {
   override update(_time: number, delta: number) {
     const transitionWasActive = this.irisTransition?.isActive ?? false;
     this.irisTransition?.update(delta);
+    if (this.dailyResultPanel) {
+      return;
+    }
     if (this.settingsPaused && !this.irisTransition?.isActive) {
       this.touchControls?.update();
       return;
@@ -1847,7 +1866,7 @@ export class Game extends Phaser.Scene {
       }
 
       if (this.isDailyChallenge) {
-        this.returnToLevelPicker(this.getPlayerScreenFocus());
+        this.showDailyCompletionPanel();
         return;
       }
 
@@ -1862,6 +1881,19 @@ export class Game extends Phaser.Scene {
           openIris: true,
         });
       });
+    });
+  }
+
+  private showDailyCompletionPanel(): void {
+    if (!this.isDailyChallenge || this.dailyResultPanel) {
+      return;
+    }
+
+    this.touchControls?.setModalBlocked(true);
+    this.dailyResultPanel = new DailyResultPanel(this, this.dailyRunMetrics, {
+      onHome: () => this.returnToLevelPicker(this.getPlayerScreenFocus()),
+      playUiClick: () =>
+        this.sound.play('settings-click', { volume: 0.45 }),
     });
   }
 

@@ -1,4 +1,11 @@
-import type { DailyChallengeRunMetrics } from './types';
+import type {
+  DailyChallengeRunMetrics,
+  DailyChallengeScoreBreakdown,
+} from './types';
+
+const DAILY_MAX_SCORE = 100_000;
+const DAILY_TIME_HALF_LIFE_SECONDS = 120;
+const DAILY_RETRY_MULTIPLIER = 0.8;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -39,4 +46,28 @@ export function incrementDailyChallengeRetries(
     ...metrics,
     retries: metrics.retries + 1,
   };
+}
+
+export function calculateDailyChallengeScore(
+  metrics: DailyChallengeRunMetrics
+): DailyChallengeScoreBreakdown {
+  const timeMultiplier = Math.pow(
+    0.5,
+    metrics.activePlayTimeMs / (DAILY_TIME_HALF_LIFE_SECONDS * 1000)
+  );
+  const retryMultiplier = Math.pow(DAILY_RETRY_MULTIPLIER, metrics.retries);
+
+  return {
+    timeMultiplier,
+    retryMultiplier,
+    total: Math.round(DAILY_MAX_SCORE * timeMultiplier * retryMultiplier),
+  };
+}
+
+export function formatDailyChallengeTime(activePlayTimeMs: number): string {
+  const totalSeconds = Math.floor(activePlayTimeMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  return `${String(minutes).padStart(2, '0')}M ${String(seconds).padStart(2, '0')}S`;
 }

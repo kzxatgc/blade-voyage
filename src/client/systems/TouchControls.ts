@@ -164,6 +164,7 @@ export class TouchControls {
   private pickupHintEnabled = true;
   private hasManualPreference = false;
   private settingsOpen = false;
+  private modalBlocked = false;
   private persistenceUnavailable = false;
   private enabled = false;
   private lastZoom = 0;
@@ -210,6 +211,10 @@ export class TouchControls {
   }
 
   update(): void {
+    if (this.modalBlocked) {
+      return;
+    }
+
     if (
       !this.scene.input.enabled &&
       (this.activePointers.size > 0 || this.pointersDown.size > 0)
@@ -248,6 +253,26 @@ export class TouchControls {
 
   get areTouchControlsEnabled(): boolean {
     return this.enabled;
+  }
+
+  setModalBlocked(blocked: boolean): void {
+    if (this.modalBlocked === blocked) {
+      return;
+    }
+
+    this.modalBlocked = blocked;
+    if (blocked) {
+      if (this.settingsOpen) {
+        this.setSettingsOpen(false);
+      }
+      this.disable();
+      this.settingsBackdrop.setVisible(false);
+      this.settingsRoot.setVisible(false);
+      return;
+    }
+
+    this.settingsRoot.setVisible(true);
+    this.updateVisibility(this.getCanvasWidth());
   }
 
   destroy(): void {
@@ -337,6 +362,9 @@ export class TouchControls {
   }
 
   private updateVisibility(canvasWidth: number): void {
+    if (this.modalBlocked) {
+      return;
+    }
     if (!this.hasManualPreference) {
       this.mode = this.detectMode(canvasWidth);
     }
@@ -434,6 +462,9 @@ export class TouchControls {
   }
 
   private handlePointerDown(pointer: Phaser.Input.Pointer): void {
+    if (this.modalBlocked) {
+      return;
+    }
     this.updateVisibility(this.getCanvasWidth());
     const allowDesktopInput =
       DEBUG_CONFIG.enabled && DEBUG_CONFIG.showTouchControlsOnDesktop;
@@ -464,6 +495,7 @@ export class TouchControls {
 
   isPointerOnControl(pointer: Phaser.Input.Pointer): boolean {
     return (
+      this.modalBlocked ||
       this.settingsOpen ||
       this.containsPoint(this.settingsButtonBounds, pointer.x, pointer.y) ||
       (this.enabled && this.getButtonAt(pointer) !== undefined)
