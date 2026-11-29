@@ -22,33 +22,43 @@ const MAX_ZOOM = Math.max(...ZOOM_LEVELS);
 export type TouchZoomHintPlacement = {
   scale: number;
   y: number;
+  stacked: boolean;
 };
 
 export function getTouchZoomHintPlacement(
+  sceneWidth: number,
   sceneHeight: number,
   buttonSize: number,
-  hintHeight: number
+  groupWidths: readonly number[],
+  hintHeight: number,
+  horizontalGap: number,
+  verticalGap: number,
+  bottomMargin: number
 ): TouchZoomHintPlacement {
-  const buttonRowTop =
-    sceneHeight -
-    TOUCH_CONTROL_BUTTON_MARGIN -
-    buttonSize * 2 -
-    TOUCH_CONTROL_BUTTON_GAP;
-  const availableHeight = Math.max(
-    0,
-    buttonRowTop - TOUCH_CONTROL_BUTTON_GAP
-  );
+  const sideClusterWidth =
+    TOUCH_CONTROL_BUTTON_MARGIN +
+    buttonSize * 2 +
+    TOUCH_CONTROL_BUTTON_GAP * 2;
+  const availableWidth = Math.max(0, sceneWidth - sideClusterWidth * 2);
+  const singleRowWidth =
+    groupWidths.reduce((sum, w) => sum + w, 0) +
+    horizontalGap * Math.max(0, groupWidths.length - 1);
+  const maxGroupWidth =
+    groupWidths.length > 0 ? Math.max(...groupWidths) : 0;
+  const stacked = groupWidths.length > 1 && singleRowWidth > availableWidth;
+  const targetWidth = stacked ? maxGroupWidth : singleRowWidth;
   const scale =
-    hintHeight > 0 ? Math.min(1, availableHeight / hintHeight) : 1;
-  const scaledHintHeight = hintHeight * scale;
+    targetWidth > 0 ? Math.min(1, availableWidth / targetWidth) : 1;
+  const totalHeight = stacked
+    ? (hintHeight * groupWidths.length +
+        verticalGap * Math.max(0, groupWidths.length - 1)) *
+      scale
+    : hintHeight * scale;
 
   return {
     scale,
-    y:
-      buttonRowTop -
-      TOUCH_CONTROL_BUTTON_GAP -
-      scaledHintHeight -
-      sceneHeight / 2,
+    y: sceneHeight / 2 - bottomMargin - totalHeight,
+    stacked,
   };
 }
 

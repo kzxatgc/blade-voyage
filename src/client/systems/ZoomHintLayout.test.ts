@@ -38,49 +38,63 @@ void describe('Zoom hint visibility', () => {
     });
   });
 
-  void it('places mobile hints above the touch buttons', () => {
+  void it('places mobile hints at the bottom in one row when space allows', () => {
+    const sceneWidth = 1280;
     const sceneHeight = 680;
-    const buttonSize = 210;
-    const hintHeight = 118;
+    const buttonSize = 100;
+    const groupWidths = [140, 150];
+    const hintHeight = 40;
+    const horizontalGap = 12;
+    const verticalGap = 6;
+    const bottomMargin = 18;
     const placement = getTouchZoomHintPlacement(
+      sceneWidth,
       sceneHeight,
       buttonSize,
-      hintHeight
+      groupWidths,
+      hintHeight,
+      horizontalGap,
+      verticalGap,
+      bottomMargin
     );
-    const buttonRowTop =
-      sceneHeight -
-      TOUCH_CONTROL_BUTTON_MARGIN -
-      buttonSize * 2 -
-      TOUCH_CONTROL_BUTTON_GAP;
-    const hintBottom = sceneHeight / 2 + placement.y + hintHeight;
+    const hintBottom = sceneHeight / 2 + placement.y + hintHeight * placement.scale;
 
+    assert.equal(placement.stacked, false);
     assert.equal(placement.scale, 1);
-    assert.ok(
-      hintBottom <= buttonRowTop - TOUCH_CONTROL_BUTTON_GAP
-    );
+    assert.equal(hintBottom, sceneHeight - bottomMargin);
   });
 
-  void it('shrinks mobile hints to fit above buttons on narrow screens', () => {
+  void it('stacks mobile hints into two rows on narrow screens so they stay larger without overlapping touch buttons', () => {
+    const sceneWidth = 1280;
     const sceneHeight = 680;
-    const buttonSize = 256;
-    const hintHeight = 144;
+    const buttonSize = 218;
+    const groupWidths = [260, 280];
+    const hintHeight = 90;
+    const horizontalGap = 30;
+    const verticalGap = 15;
+    const bottomMargin = 18;
     const placement = getTouchZoomHintPlacement(
+      sceneWidth,
       sceneHeight,
       buttonSize,
-      hintHeight
+      groupWidths,
+      hintHeight,
+      horizontalGap,
+      verticalGap,
+      bottomMargin
     );
-    const buttonRowTop =
-      sceneHeight -
-      TOUCH_CONTROL_BUTTON_MARGIN -
-      buttonSize * 2 -
+    const leftButtonsRight =
+      TOUCH_CONTROL_BUTTON_MARGIN +
+      buttonSize * 2 +
       TOUCH_CONTROL_BUTTON_GAP;
-    const hintTop = sceneHeight / 2 + placement.y;
-    const hintBottom = hintTop + hintHeight * placement.scale;
+    const rightButtonsLeft = sceneWidth - leftButtonsRight;
+    const widestRow = Math.max(...groupWidths) * placement.scale;
+    const hintLeft = sceneWidth / 2 - widestRow / 2;
+    const hintRight = sceneWidth / 2 + widestRow / 2;
 
-    assert.ok(placement.scale < 1);
-    assert.ok(hintTop >= 0);
-    assert.ok(
-      hintBottom <= buttonRowTop - TOUCH_CONTROL_BUTTON_GAP
-    );
+    assert.equal(placement.stacked, true);
+    assert.equal(placement.scale, 1);
+    assert.ok(hintLeft >= leftButtonsRight + TOUCH_CONTROL_BUTTON_GAP);
+    assert.ok(hintRight <= rightButtonsLeft - TOUCH_CONTROL_BUTTON_GAP);
   });
 });

@@ -21,15 +21,17 @@ import {
   FRENZY_SWORD_EFFECT_FRAME_SIZE,
   FRENZY_SWORD_EFFECT_SPRITE_KEY,
 } from '../systems/FrenzySwordEffect';
-import { getLoadingRunnerCenterX } from '../systems/LoadingHud';
+import {
+  getCoverBackgroundSize,
+  getLoadingLayout,
+  getLoadingRunnerCenterX,
+  type LoadingLayout,
+} from '../systems/LoadingHud';
 import { DEBUG_CONFIG } from '../../shared/debug';
 
 export const PRELOADER_KEY = 'Preloader';
 
-const LOADING_BAR_FILL_WIDTH = 460;
-const LOADING_BAR_MAX_WIDTH = LOADING_BAR_FILL_WIDTH + 4;
 const LOADING_RUNNER_END_CAP_RATIO = 0.95;
-const LOADING_RUNNER_HEIGHT_CSS = 64;
 const LOADING_RUNNER_FRAME_COUNT = 6;
 const LOADING_RUNNER_FRAME_DURATION_MS = 117;
 const LOADING_RUNNER_FRAME_KEYS = Array.from(
@@ -56,9 +58,7 @@ export class Preloader extends Scene {
     const centerX = this.scale.width / 2;
     const centerY = this.scale.height / 2;
 
-    this.loadingBackground = this.add
-      .image(centerX, centerY, 'background')
-      .setDisplaySize(this.scale.width, this.scale.height);
+    this.loadingBackground = this.add.image(centerX, centerY, 'background');
 
     this.loadingBarBorder = this.add
       .rectangle(centerX, centerY, 468, 32)
@@ -436,9 +436,13 @@ export class Preloader extends Scene {
   }
 
   private updateLoadingProgress(progress: number): void {
-    this.loadingProgress = progress;
-    this.loadingBar?.setSize(4 + LOADING_BAR_FILL_WIDTH * progress, 28);
-    this.positionLoadingRunner();
+    this.loadingProgress = Math.max(0, Math.min(1, progress));
+    const layout = this.getCurrentLoadingLayout();
+    const fillWidth =
+      layout.barMinFillWidth +
+      (layout.barMaxFillWidth - layout.barMinFillWidth) * this.loadingProgress;
+    this.loadingBar?.setSize(fillWidth, layout.barFillHeight);
+    this.positionLoadingRunner(layout);
   }
 
   private handleFileComplete(key: string): void {
@@ -451,52 +455,63 @@ export class Preloader extends Scene {
     this.startLoadingRunnerAnimation();
   }
 
-  private positionLoadingRunner(): void {
+  private positionLoadingRunner(
+    layout = this.getCurrentLoadingLayout()
+  ): void {
     if (!this.loadingBar || !this.loadingRunner) {
       return;
     }
 
-    const canvasUnitScale = this.getCanvasUnitScale();
-    const runnerHeight = LOADING_RUNNER_HEIGHT_CSS * canvasUnitScale.y;
+    const runnerHeight = layout.runnerHeight;
     const runnerWidth =
-      runnerHeight *
-      (this.loadingRunner.width / this.loadingRunner.height) *
-      (canvasUnitScale.x / canvasUnitScale.y);
+      runnerHeight * (this.loadingRunner.width / this.loadingRunner.height);
     this.loadingRunner.setDisplaySize(runnerWidth, runnerHeight);
 
     const x = getLoadingRunnerCenterX(
-      this.loadingBar.x,
+      layout.barLeftX,
       this.loadingProgress,
       runnerWidth,
-      LOADING_BAR_MAX_WIDTH,
+      layout.barMaxFillWidth,
       LOADING_RUNNER_END_CAP_RATIO
     );
-    const barTopY = this.loadingBar.y - this.loadingBar.height / 2;
+    const barTopY = this.loadingBar.y - layout.barFillHeight / 2;
     this.loadingRunner.setPosition(x, barTopY);
   }
 
   private layoutLoadingIndicator(): void {
     const centerX = this.scale.width / 2;
     const centerY = this.scale.height / 2;
-    this.loadingBackground
+    const layout = this.getCurrentLoadingLayout();
+    if (this.loadingBackground) {
+      const coverSize = getCoverBackgroundSize(
+        this.scale.width,
+        this.scale.height,
+        this.loadingBackground.width,
+        this.loadingBackground.height
+      );
+      this.loadingBackground
+        .setPosition(centerX, centerY)
+        .setDisplaySize(coverSize.width, coverSize.height);
+    }
+    this.loadingBarBorder
       ?.setPosition(centerX, centerY)
-      .setDisplaySize(this.scale.width, this.scale.height);
-    this.loadingBarBorder?.setPosition(centerX, centerY);
+      .setSize(layout.barBorderWidth, layout.barBorderHeight)
+      .setStrokeStyle(layout.barBorderStroke, 0xffffff);
+    const fillWidth =
+      layout.barMinFillWidth +
+      (layout.barMaxFillWidth - layout.barMinFillWidth) * this.loadingProgress;
     this.loadingBar
-      ?.setPosition(centerX - 230, centerY)
-      .setSize(4 + LOADING_BAR_FILL_WIDTH * this.loadingProgress, 28);
-    this.positionLoadingRunner();
+      ?.setPosition(layout.barLeftX, centerY)
+      .setSize(fillWidth, layout.barFillHeight);
+    this.positionLoadingRunner(layout);
   }
 
-  private getCanvasUnitScale(): { x: number; y: number } {
+  private getCurrentLoadingLayout(): LoadingLayout {
     const { width, height } = this.scale;
     const canvasBounds = this.game.canvas.getBoundingClientRect();
     const canvasWidth = canvasBounds.width > 0 ? canvasBounds.width : width;
     const canvasHeight = canvasBounds.height > 0 ? canvasBounds.height : height;
-    return {
-      x: width / canvasWidth,
-      y: height / canvasHeight,
-    };
+    return getLoadingLayout(width, height, canvasWidth, canvasHeight);
   }
 
   private startLoadingRunnerAnimation(): void {

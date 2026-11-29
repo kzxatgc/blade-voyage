@@ -178,19 +178,45 @@ export class ZoomHintHUD {
       canvasWidth > 0
         ? (TOUCH_CONTROL_BUTTON_SIZE_CSS * width) / canvasWidth
         : TOUCH_CONTROL_BUTTON_SIZE_CSS;
+    const baseGap = HINT_GAP_CSS * this.unitScale;
+    const baseVerticalGap = Math.round((HINT_GAP_CSS * 0.5) * this.unitScale);
+    const groupWidths = visibleGroups.map((group) => group.width);
+    const baseTotalWidth =
+      groupWidths.reduce((sum, groupWidth) => sum + groupWidth, 0) +
+      baseGap * Math.max(0, visibleGroups.length - 1);
+    const maxGroupHeight =
+      visibleGroups.length > 0
+        ? Math.max(...visibleGroups.map((group) => group.height))
+        : 0;
+    const bottomMargin = HINT_BOTTOM_MARGIN_CSS * this.unitScale;
     const touchPlacement =
       this.inputMode === 'touch' && visibleGroups.length > 0
         ? getTouchZoomHintPlacement(
+            width,
             height,
             touchButtonSize,
-            Math.max(...visibleGroups.map((group) => group.height))
+            groupWidths,
+            maxGroupHeight,
+            baseGap,
+            baseVerticalGap,
+            bottomMargin
           )
         : undefined;
     const groupScale = touchPlacement?.scale ?? 1;
-    const gap = HINT_GAP_CSS * this.unitScale * groupScale;
-    const totalWidth =
-      visibleGroups.reduce((sum, group) => sum + group.width * groupScale, 0) +
-      gap * Math.max(0, visibleGroups.length - 1);
+    const gap = baseGap * groupScale;
+
+    if (touchPlacement?.stacked) {
+      const verticalGap = baseVerticalGap * groupScale;
+      let y = touchPlacement.y;
+      for (const group of visibleGroups) {
+        group.container.setScale(groupScale);
+        group.container.setPosition(-(group.width * groupScale) / 2, y);
+        y += group.height * groupScale + verticalGap;
+      }
+      return;
+    }
+
+    const totalWidth = baseTotalWidth * groupScale;
     let x = -totalWidth / 2;
 
     for (const group of visibleGroups) {
@@ -198,9 +224,7 @@ export class ZoomHintHUD {
       group.container.setPosition(
         x,
         touchPlacement?.y ??
-          height / 2 -
-            HINT_BOTTOM_MARGIN_CSS * this.unitScale -
-            group.height
+          height / 2 - bottomMargin - group.height
       );
       x += group.width * groupScale + gap;
     }
