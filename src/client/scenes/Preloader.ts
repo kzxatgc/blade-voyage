@@ -113,6 +113,10 @@ export class Preloader extends Scene {
       'level-nav-arrow',
       'img/ui/level-select/level-nav-arrow.png'
     );
+    this.load.image(
+      'enemy-offscreen-arrow',
+      'img/ui/enemy-offscreen-arrow.png'
+    );
     this.load.spritesheet(
       HEALTH_SPRITE_KEY,
       'img/ui/health/player-health.png',

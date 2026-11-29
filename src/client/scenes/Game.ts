@@ -110,6 +110,11 @@ import {
   ActionPromptHUD,
   type ActionPromptOptions,
 } from '../systems/ActionPromptHUD';
+import {
+  getOffscreenEnemyIndicatorPlacement,
+  spreadOffscreenEnemyIndicatorPlacements,
+  type OffscreenEnemyIndicatorPlacement,
+} from '../systems/OffscreenEnemyIndicator';
 
 function getActiveDailyChallengeDefinition() {
   return getDailyChallengeDefinition(getUtcDateString());
@@ -191,6 +196,8 @@ export class Game extends Phaser.Scene {
   private swords?: Swords;
   private potionSystem?: PotionSystem;
   private enemies: Enemy[] = [];
+  private enemyIndicatorRoot: Phaser.GameObjects.Container | undefined;
+  private enemyIndicatorSprites: Phaser.GameObjects.Image[] = [];
   private sparksEffect: Sparks[] = [];
   private sparksGraphics?: Phaser.GameObjects.Graphics;
   private pickupHintEnabled = true;
@@ -777,6 +784,19 @@ export class Game extends Phaser.Scene {
         }
       };
     }
+    const indicatorRoot = this.add
+      .container(0, 0)
+      .setScrollFactor(0)
+      .setDepth(RENDER_DEPTH.HUD);
+    this.enemyIndicatorRoot = indicatorRoot;
+    this.enemyIndicatorSprites = this.enemies.map(() => {
+      const indicator = this.add
+        .image(0, 0, 'enemy-offscreen-arrow')
+        .setOrigin(0.5, 0.5)
+        .setVisible(false);
+      indicatorRoot.add(indicator);
+      return indicator;
+    });
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       if (this.dailyResultPanel) {
@@ -1621,6 +1641,11 @@ export class Game extends Phaser.Scene {
       const offsetY = enemy.pos[1] - interpY;
       enemy.render(this, [offsetX, offsetY]);
     }
+    this.renderEnemyOffscreenIndicators(
+      alpha,
+      renderedPlayerX,
+      renderedPlayerY
+    );
     this.playerEntity.attackHandler.render(this);
     this.particles?.render(this, [
       renderedPlayerX - this.playerEntity.pos[0],
@@ -2076,6 +2101,98 @@ export class Game extends Phaser.Scene {
         originY +
         (player.pos[1] + 18 - camera.scrollY - originY) * camera.zoomY,
     };
+  }
+
+  private renderEnemyOffscreenIndicators(
+    alpha: number,
+    renderedPlayerX: number,
+    renderedPlayerY: number
+  ): void {
+    const root = this.enemyIndicatorRoot;
+    const player = this.playerEntity;
+    if (!root || !player || player.dead) {
+      for (const indicator of this.enemyIndicatorSprites) {
+        indicator.setVisible(false);
+      }
+      return;
+    }
+
+    const camera = this.cameras.main;
+    const centerX = camera.x + camera.width / 2;
+    const centerY = camera.y + camera.height / 2;
+    root
+      .setPosition(centerX, centerY)
+      .setScale(1 / camera.zoomX, 1 / camera.zoomY);
+
+    const viewport = {
+      x: camera.x,
+      y: camera.y,
+      width: camera.width,
+      height: camera.height,
+    };
+    const originX = camera.width * camera.originX;
+    const originY = camera.height * camera.originY;
+    const playerCenterX = renderedPlayerX + player.size[0] / 2;
+    const playerCenterY = renderedPlayerY + player.size[1] / 2;
+    const visibleIndicators: {
+      indicator: Phaser.GameObjects.Image;
+      placement: OffscreenEnemyIndicatorPlacement;
+    }[] = [];
+
+    for (let index = 0; index < this.enemies.length; index += 1) {
+      const enemy = this.enemies[index];
+      const indicator = this.enemyIndicatorSprites[index];
+      if (!enemy || !indicator || enemy.dead) {
+        indicator?.setVisible(false);
+        continue;
+      }
+
+      const previousPosition = this.previousEnemyPositions[index] ?? enemy.pos;
+      const enemyX =
+        previousPosition[0] + (enemy.pos[0] - previousPosition[0]) * alpha;
+      const enemyY =
+        previousPosition[1] + (enemy.pos[1] - previousPosition[1]) * alpha;
+      const targetX = enemyX + enemy.size[0] / 2;
+      const targetY = enemyY + enemy.size[1] / 2;
+      const screenX =
+        camera.x +
+        originX +
+        (targetX - camera.scrollX - originX) * camera.zoomX;
+      const screenY =
+        camera.y +
+        originY +
+        (targetY - camera.scrollY - originY) * camera.zoomY;
+      const placement = getOffscreenEnemyIndicatorPlacement(
+        { x: screenX, y: screenY },
+        viewport,
+        Math.hypot(targetX - playerCenterX, targetY - playerCenterY)
+      );
+
+      if (!placement) {
+        indicator.setVisible(false);
+        continue;
+      }
+
+      visibleIndicators.push({ indicator, placement });
+    }
+
+    const placements = spreadOffscreenEnemyIndicatorPlacements(
+      visibleIndicators.map(({ placement }) => placement),
+      viewport
+    );
+    for (let index = 0; index < visibleIndicators.length; index += 1) {
+      const visibleIndicator = visibleIndicators[index];
+      const placement = placements[index];
+      if (!visibleIndicator || !placement) {
+        continue;
+      }
+
+      visibleIndicator.indicator
+        .setPosition(placement.x - centerX, placement.y - centerY)
+        .setRotation(placement.rotation)
+        .setScale(placement.scale)
+        .setVisible(true);
+    }
   }
 
   private updateActionPromptHUD(): void {
