@@ -57,7 +57,7 @@ export const DEBUG_CONFIG: DebugConfig = {
   enabled: true,
   playerInfiniteHealth: false,
   startAtLevelPicker: true,
-  startAtDailyLeaderboard: true,
+  startAtDailyLeaderboard: false,
   dailyLeaderboardPreviewCase: 4,
   startDirectlyAtMap0: false,
   boostPotionSpawnRates: true,
