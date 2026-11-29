@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { TILE_SIZE } from '../../shared/constants';
 import type { MapData, OffGridTile, TileLocation } from '../../shared/types';
+import { countEnemySpawners } from '../utils/countEnemySpawners';
 import { MapGallery } from '../systems/MapGallery';
 import { Tilemap } from '../systems/Tilemap';
 
@@ -56,6 +57,7 @@ export class EditorScene extends Phaser.Scene {
   private tileIcon?: Phaser.GameObjects.Image;
   private tilePreview?: Phaser.GameObjects.Image;
   private statusText?: Phaser.GameObjects.Text;
+  private enemyCountText?: Phaser.GameObjects.Text;
   private actionStatusText?: Phaser.GameObjects.Text;
   private zoomText?: Phaser.GameObjects.Text;
   private helpButton?: Phaser.GameObjects.Rectangle;
@@ -137,6 +139,17 @@ export class EditorScene extends Phaser.Scene {
       .setDepth(101);
     this.statusText = statusText;
     this.updateTileIcon();
+
+    const enemyCountText = this.add
+      .text(68, 55, 'Enemies: 0', {
+        color: '#111827',
+        fontFamily: 'Arial, Helvetica, sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+      })
+      .setScrollFactor(0)
+      .setDepth(101);
+    this.enemyCountText = enemyCountText;
 
     const createActionButton = (
       icon: 'new' | 'save' | 'saveAs' | 'open',
@@ -394,6 +407,7 @@ export class EditorScene extends Phaser.Scene {
       hudPanel,
       tileIcon,
       statusText,
+      enemyCountText,
       ...actionButtons.flatMap(({ background, iconGraphics }) => [
         background,
         iconGraphics,
@@ -555,6 +569,9 @@ export class EditorScene extends Phaser.Scene {
     }
 
     this.renderOffGridTiles('front', 1);
+    this.enemyCountText?.setText(
+      `Enemies: ${countEnemySpawners(this.tilemap.save())}`
+    );
   }
 
   private renderOffGridTiles(depth: 'back' | 'front', alpha: number) {

@@ -1,5 +1,6 @@
 import { isMapData } from '../../shared/mapData';
 import type { MapData } from '../../shared/types';
+import { countEnemySpawners } from '../utils/countEnemySpawners';
 
 type MapGalleryOptions = {
   root: HTMLElement;
@@ -130,7 +131,12 @@ export class MapGallery {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'map-gallery-card';
-    card.setAttribute('aria-label', `Open ${filename}`);
+    const enemyCount = countEnemySpawners(data);
+    const enemyLabel = enemyCount === 1 ? 'enemy' : 'enemies';
+    card.setAttribute(
+      'aria-label',
+      `Open ${filename}, ${enemyCount} ${enemyLabel}`
+    );
 
     const preview = this.options.createPreview(data);
     preview.className = 'map-gallery-preview';
@@ -144,7 +150,7 @@ export class MapGallery {
     details.className = 'map-gallery-details';
     const tileCount = Object.keys(data.tiles).length;
     const tileLabel = tileCount === 1 ? 'tile' : 'tiles';
-    details.textContent = `${tileCount} ${tileLabel}`;
+    details.textContent = `${tileCount} ${tileLabel}, ${enemyCount} ${enemyLabel}`;
 
     card.append(preview, title, details);
     card.addEventListener('click', () => {
