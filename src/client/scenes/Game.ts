@@ -150,6 +150,7 @@ const ATTACK_COOLDOWN_INDICATOR_SQUARES = 4;
 const ATTACK_COOLDOWN_INDICATOR_SIZE = 2;
 const ATTACK_COOLDOWN_INDICATOR_GAP = 1;
 const ATTACK_COOLDOWN_READY_COLOR = 0xffd700;
+const BACKGROUND_OVERSCAN_PIXELS = 4;
 const ATTACK_COOLDOWN_INDICATOR_WIDTH =
   ATTACK_COOLDOWN_INDICATOR_SQUARES * ATTACK_COOLDOWN_INDICATOR_SIZE +
   (ATTACK_COOLDOWN_INDICATOR_SQUARES - 1) * ATTACK_COOLDOWN_INDICATOR_GAP;
@@ -641,7 +642,10 @@ export class Game extends Phaser.Scene {
     this.backgroundImage = this.add
       .image(this.scale.width / 2, this.scale.height / 2, 'background')
       .setScrollFactor(0)
-      .setDisplaySize(this.scale.width, this.scale.height);
+      .setDisplaySize(
+        (this.scale.width + BACKGROUND_OVERSCAN_PIXELS) / this.currentZoom,
+        (this.scale.height + BACKGROUND_OVERSCAN_PIXELS) / this.currentZoom
+      );
     this.createWaterBackground();
 
     const level = getLevelDefinition(this.selectedLevelNumber);
@@ -1498,8 +1502,8 @@ export class Game extends Phaser.Scene {
     }
     if (this.backgroundImage) {
       this.backgroundImage.setDisplaySize(
-        this.scale.width / this.currentZoom,
-        this.scale.height / this.currentZoom
+        (this.scale.width + BACKGROUND_OVERSCAN_PIXELS) / renderZoom,
+        (this.scale.height + BACKGROUND_OVERSCAN_PIXELS) / renderZoom
       );
     }
     this.renderWaterBackground();
