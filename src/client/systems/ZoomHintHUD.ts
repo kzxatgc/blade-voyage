@@ -1,0 +1,187 @@
+import * as Phaser from 'phaser';
+import { RENDER_DEPTH } from '../../shared/constants';
+import { getActionPromptKeycapFrame } from './ActionPromptHUD';
+import { getActionPromptUnitScale } from './ActionPromptLayout';
+import {
+  getZoomHintVisibility,
+  MOBILE_ZOOM_HINT_KEYCAP_FRAMES,
+} from './ZoomHintLayout';
+
+export type ZoomHintInputMode = 'keyboard' | 'touch';
+
+type ZoomHintGroup = {
+  container: Phaser.GameObjects.Container;
+  width: number;
+  height: number;
+};
+
+const KEYCAP_SPRITE_KEY = 'action-prompt-keycaps';
+const KEYCAP_SIZE_CSS = 26;
+const KEYCAP_LABEL_GAP_CSS = 6;
+const HINT_HORIZONTAL_PADDING_CSS = 8;
+const HINT_VERTICAL_PADDING_CSS = 5;
+const HINT_GAP_CSS = 12;
+const HINT_BOTTOM_MARGIN_CSS = 18;
+const HINT_FONT_SIZE_CSS = 8;
+
+export class ZoomHintHUD {
+  private readonly root: Phaser.GameObjects.Container;
+  private targetZoom: number;
+  private unitScale = 1;
+  private inputMode: ZoomHintInputMode = 'keyboard';
+  private hintsEnabled = true;
+  private zoomInGroup: ZoomHintGroup | undefined;
+  private zoomOutGroup: ZoomHintGroup | undefined;
+
+  constructor(private readonly scene: Phaser.Scene, initialZoom: number) {
+    this.targetZoom = initialZoom;
+    this.root = scene.add
+      .container(scene.scale.width / 2, scene.scale.height / 2)
+      .setScrollFactor(0)
+      .setDepth(RENDER_DEPTH.HUD_OVERLAY)
+      .setScale(1 / scene.cameras.main.zoom);
+    this.scene.scale.on('resize', this.layout, this);
+    this.layout();
+  }
+
+  setTargetZoom(targetZoom: number): void {
+    this.targetZoom = targetZoom;
+    this.updateVisibility();
+  }
+
+  setInputMode(inputMode: ZoomHintInputMode): void {
+    if (this.inputMode === inputMode) {
+      return;
+    }
+
+    this.inputMode = inputMode;
+    this.layout();
+  }
+
+  setHintsEnabled(enabled: boolean): void {
+    this.hintsEnabled = enabled;
+    this.updateVisibility();
+  }
+
+  setCameraZoom(cameraZoom: number): void {
+    this.root.setScale(1 / cameraZoom);
+  }
+
+  destroy(): void {
+    this.scene.scale.off('resize', this.layout, this);
+    this.root.destroy(true);
+  }
+
+  private layout(): void {
+    const width = this.scene.scale.width;
+    const height = this.scene.scale.height;
+    const canvasBounds = this.scene.game.canvas.getBoundingClientRect();
+    const canvasWidth = canvasBounds.width > 0 ? canvasBounds.width : width;
+    const canvasHeight = canvasBounds.height > 0 ? canvasBounds.height : height;
+    this.unitScale = getActionPromptUnitScale(
+      width,
+      height,
+      canvasWidth,
+      canvasHeight
+    );
+
+    this.root.removeAll(true);
+    const keycapFrames =
+      this.inputMode === 'touch'
+        ? MOBILE_ZOOM_HINT_KEYCAP_FRAMES
+        : {
+            zoomIn: getActionPromptKeycapFrame('N'),
+            zoomOut: getActionPromptKeycapFrame('M'),
+          };
+    this.zoomInGroup = this.createGroup(
+      'ZOOM IN',
+      keycapFrames.zoomIn
+    );
+    this.zoomOutGroup = this.createGroup(
+      'ZOOM OUT',
+      keycapFrames.zoomOut
+    );
+    this.root.add([this.zoomInGroup.container, this.zoomOutGroup.container]);
+    this.root
+      .setPosition(width / 2, height / 2)
+      .setScale(1 / this.scene.cameras.main.zoom);
+    this.updateVisibility();
+  }
+
+  private createGroup(
+    label: string,
+    keycapFrame: number
+  ): ZoomHintGroup {
+    const scale = this.unitScale;
+    const keycapSize = KEYCAP_SIZE_CSS * scale;
+    const horizontalPadding = HINT_HORIZONTAL_PADDING_CSS * scale;
+    const verticalPadding = HINT_VERTICAL_PADDING_CSS * scale;
+    const labelGap = KEYCAP_LABEL_GAP_CSS * scale;
+    const text = this.scene.add.text(0, 0, label, {
+      color: '#ffffff',
+      fontFamily: '"Press Start 2P", monospace',
+      fontSize: `${HINT_FONT_SIZE_CSS * scale}px`,
+      stroke: '#000000',
+      strokeThickness: scale,
+      padding: { x: scale, y: scale },
+    });
+    const width =
+      horizontalPadding * 2 + keycapSize + labelGap + text.width;
+    const height =
+      Math.max(keycapSize, text.height) + verticalPadding * 2;
+    const background = this.scene.add
+      .rectangle(0, 0, width, height, 0x111827, 0.72)
+      .setOrigin(0, 0)
+      .setStrokeStyle(scale, 0xffffff, 0.25);
+    const keycap = this.scene.add
+      .image(
+        horizontalPadding,
+        height / 2,
+        KEYCAP_SPRITE_KEY,
+        keycapFrame
+      )
+      .setOrigin(0, 0.5)
+      .setDisplaySize(keycapSize, keycapSize);
+    text
+      .setOrigin(0, 0.5)
+      .setPosition(horizontalPadding + keycapSize + labelGap, height / 2);
+
+    const container = this.scene.add.container(0, 0, [
+      background,
+      keycap,
+      text,
+    ]);
+    return { container, width, height };
+  }
+
+  private updateVisibility(): void {
+    const visibility = getZoomHintVisibility(
+      this.targetZoom,
+      this.hintsEnabled
+    );
+    const showZoomIn = visibility.zoomIn;
+    const showZoomOut = visibility.zoomOut;
+    this.zoomInGroup?.container.setVisible(showZoomIn);
+    this.zoomOutGroup?.container.setVisible(showZoomOut);
+
+    const visibleGroups = [
+      ...(showZoomIn && this.zoomInGroup ? [this.zoomInGroup] : []),
+      ...(showZoomOut && this.zoomOutGroup ? [this.zoomOutGroup] : []),
+    ];
+    const gap = HINT_GAP_CSS * this.unitScale;
+    const totalWidth =
+      visibleGroups.reduce((sum, group) => sum + group.width, 0) +
+      gap * Math.max(0, visibleGroups.length - 1);
+    let x = -totalWidth / 2;
+
+    for (const group of visibleGroups) {
+      group.container.setPosition(
+        x,
+        this.scene.scale.height / 2 -
+          HINT_BOTTOM_MARGIN_CSS * this.unitScale -
+          group.height
+      );
+      x += group.width + gap;
+    }
+  }
+}

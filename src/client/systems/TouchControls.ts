@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { RENDER_DEPTH } from '../../shared/constants';
+import { DEFAULT_ZOOM, RENDER_DEPTH } from '../../shared/constants';
 import { DEBUG_CONFIG } from '../../shared/debug';
 import type { TouchControlsMode, TouchMovementInput } from '../../shared/types';
 import {
@@ -13,10 +13,16 @@ import {
 } from './SettingsUI';
 import type { IrisFocus } from './IrisTransition';
 import { shouldShowTouchControls } from './TouchControlsVisibility';
+import {
+  getZoomHintVisibility,
+  MOBILE_ZOOM_HINT_KEYCAP_FRAMES,
+} from './ZoomHintLayout';
 
 export type TouchControlActions = {
   down: () => void;
   jump: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
   attack: () => void;
   throw: () => void;
   setActionButtonPressed: (
@@ -31,7 +37,15 @@ export type TouchControlActions = {
   levelLabel: string;
 };
 
-type TouchButton = 'left' | 'right' | 'down' | 'jump' | 'attack' | 'throw';
+type TouchButton =
+  | 'left'
+  | 'right'
+  | 'down'
+  | 'jump'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'attack'
+  | 'throw';
 type SettingsCategory = 'sound' | 'controls' | 'hint';
 type SettingsItem = SettingsCategory;
 type TouchSettingsBounds = {
@@ -50,10 +64,16 @@ const BUTTON_TEXTURES: Record<TouchButton, string> = {
   right: 'touch-right',
   down: 'touch-down',
   jump: 'touch-jump',
+  zoomIn: 'action-prompt-keycaps',
+  zoomOut: 'action-prompt-keycaps',
   attack: 'touch-attack',
   throw: 'touch-throw',
 };
 
+const TOUCH_BUTTON_FRAMES: Readonly<Partial<Record<TouchButton, number>>> = {
+  zoomIn: MOBILE_ZOOM_HINT_KEYCAP_FRAMES.zoomIn,
+  zoomOut: MOBILE_ZOOM_HINT_KEYCAP_FRAMES.zoomOut,
+};
 const BUTTON_WIDTH = 96;
 const BUTTON_HEIGHT = 96;
 const BUTTON_IMAGE_SIZE = 72;
@@ -184,6 +204,8 @@ export class TouchControls {
   private lastCanvasWidth = 0;
   private lastCanvasHeight = 0;
   private lastButtonSize = 0;
+  private targetZoom = DEFAULT_ZOOM;
+  private zoomHintsEnabled = true;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -267,6 +289,16 @@ export class TouchControls {
     return this.enabled;
   }
 
+  setZoomTarget(targetZoom: number): void {
+    this.targetZoom = targetZoom;
+    this.updateZoomButtonVisibility();
+  }
+
+  setZoomHintsEnabled(enabled: boolean): void {
+    this.zoomHintsEnabled = enabled;
+    this.updateZoomButtonVisibility();
+  }
+
   setModalBlocked(blocked: boolean): void {
     if (this.modalBlocked === blocked) {
       return;
@@ -341,6 +373,7 @@ export class TouchControls {
       for (const button of this.buttons.values()) {
         button.setVisible(true);
       }
+      this.updateZoomButtonVisibility();
       this.layout();
       return;
     }
@@ -350,9 +383,21 @@ export class TouchControls {
       TouchButton,
       string,
     ][]) {
-      const image = this.scene.add
-        .image(BUTTON_WIDTH / 2, BUTTON_HEIGHT / 2, texture)
-        .setDisplaySize(BUTTON_IMAGE_SIZE, BUTTON_IMAGE_SIZE);
+      const frame = TOUCH_BUTTON_FRAMES[kind];
+      const image =
+        frame === undefined
+          ? this.scene.add.image(
+              BUTTON_WIDTH / 2,
+              BUTTON_HEIGHT / 2,
+              texture
+            )
+          : this.scene.add.image(
+              BUTTON_WIDTH / 2,
+              BUTTON_HEIGHT / 2,
+              texture,
+              frame
+            );
+      image.setDisplaySize(BUTTON_IMAGE_SIZE, BUTTON_IMAGE_SIZE);
       const button = this.scene.add
         .container(0, 0, [image])
         .setSize(BUTTON_WIDTH, BUTTON_HEIGHT)
@@ -365,6 +410,7 @@ export class TouchControls {
     }
 
     this.layout();
+    this.updateZoomButtonVisibility();
   }
 
   private disable(): void {
@@ -433,6 +479,8 @@ export class TouchControls {
     const positions: Record<TouchButton, [number, number]> = {
       left: [BUTTON_MARGIN, bottom],
       right: [BUTTON_MARGIN + buttonSize + gap, bottom],
+      zoomIn: [BUTTON_MARGIN, actionTop],
+      zoomOut: [BUTTON_MARGIN + buttonSize + gap, actionTop],
       attack: [actionRight, actionTop],
       down: [actionLeft, bottom],
       throw: [actionLeft, actionTop],
@@ -1134,6 +1182,9 @@ export class TouchControls {
 
   private getButtonAt(pointer: Phaser.Input.Pointer): TouchButton | undefined {
     for (const [kind, [left, top]] of this.buttonPositions) {
+      if (!this.buttons.get(kind)?.visible) {
+        continue;
+      }
       if (
         pointer.x >= left &&
         pointer.x <= left + this.lastButtonSize &&
@@ -1173,6 +1224,10 @@ export class TouchControls {
         this.actions.jump();
       } else if (nextButton === 'down') {
         this.actions.down();
+      } else if (nextButton === 'zoomIn') {
+        this.actions.zoomIn();
+      } else if (nextButton === 'zoomOut') {
+        this.actions.zoomOut();
       } else if (nextButton === 'attack') {
         this.actions.attack();
       } else if (nextButton === 'throw') {
@@ -1183,6 +1238,20 @@ export class TouchControls {
     this.movement.left = [...this.activePointers.values()].includes('left');
     this.movement.right = [...this.activePointers.values()].includes('right');
     this.updateButtonStates();
+  }
+
+  private updateZoomButtonVisibility(): void {
+    const visibility = getZoomHintVisibility(this.targetZoom);
+    this.buttons
+      .get('zoomIn')
+      ?.setVisible(
+        this.enabled && this.zoomHintsEnabled && visibility.zoomIn
+      );
+    this.buttons
+      .get('zoomOut')
+      ?.setVisible(
+        this.enabled && this.zoomHintsEnabled && visibility.zoomOut
+      );
   }
 
   private releaseActionButtonHints(): void {

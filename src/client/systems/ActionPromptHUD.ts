@@ -61,6 +61,8 @@ const KEY_SPRITE_CELLS: Readonly<Record<string, SpriteCell>> = {
   L: { column: 3, row: 0 },
   E: { column: 4, row: 0 },
   Q: { column: 5, row: 0 },
+  M: { column: 0, row: 2 },
+  N: { column: 1, row: 2 },
   SPACE: { column: 1, row: 3 },
 };
 const MOUSE_SPRITE_COLUMN: Readonly<
@@ -71,6 +73,15 @@ const MOUSE_SPRITE_COLUMN: Readonly<
   middle: 7,
 };
 const MOUSE_BUTTON_CODE = { left: 0, middle: 1, right: 2 } as const;
+
+export function getActionPromptKeycapFrame(keyLabel: string): number {
+  const keyName = keyLabel.toUpperCase();
+  const cell = KEY_SPRITE_CELLS[keyName];
+  if (!cell) {
+    throw new Error(`No action prompt sprite is configured for "${keyName}".`);
+  }
+  return cell.row * 8 + cell.column;
+}
 
 export class ActionPromptHUD {
   private readonly root: Phaser.GameObjects.Container;
@@ -535,10 +546,6 @@ export class ActionPromptHUD {
   } {
     if (input.inputType === 'key') {
       const keyName = input.keyLabel.toUpperCase();
-      const cell = KEY_SPRITE_CELLS[keyName];
-      if (!cell) {
-        throw new Error(`No action prompt sprite is configured for "${keyName}".`);
-      }
       const pressedKey =
         input.keyCode
           ? `key:${input.keyCode}`
@@ -548,7 +555,7 @@ export class ActionPromptHUD {
               ? 'touch:throw'
               : undefined;
       return {
-        frame: cell.row * 8 + cell.column,
+        frame: getActionPromptKeycapFrame(keyName),
         ...(pressedKey ? { pressedKey } : {}),
       };
     }

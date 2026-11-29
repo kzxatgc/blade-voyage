@@ -422,6 +422,7 @@ This document records credits for assets used in this project.
 - **Source**: PixelLab-generated assets.
 - **Creator / License**: Created with PixelLab by the project owner. PixelLab's [Terms of Service](https://www.pixellab.ai/termsofservice) state that users own copyrights to their creations and may use them commercially or non-commercially without permission. The terms also require compliance with OpenRAIL-M, prohibit using creations to train other models without PixelLab's permission, and make users responsible for third-party rights. This is PixelLab's output-use grant, not a CC0 declaration.
 - The in-game sword interaction HUD uses this sheet for its keyboard and mouse prompts.
+- Mobile action prompts use square A/B keycaps (frames 0 and 1), while mobile zoom controls use the circular X/Y glyphs (frames 42 and 43) from this sheet.
 - The Frenzy HUD uses a PixelLab-generated 8×8 lightning-bolt sprite sheet supplied by the project owner.
 - The player Frenzy sword effect uses a PixelLab-generated, transparent electricity sprite sheet supplied by the project owner.
 - The Shield HUD uses a PixelLab-generated 8×8 shield sprite sheet supplied by the project owner.

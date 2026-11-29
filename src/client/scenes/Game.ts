@@ -110,6 +110,7 @@ import {
   ActionPromptHUD,
   type ActionPromptOptions,
 } from '../systems/ActionPromptHUD';
+import { ZoomHintHUD } from '../systems/ZoomHintHUD';
 import {
   getOffscreenEnemyIndicatorPlacement,
   spreadOffscreenEnemyIndicatorPlacements,
@@ -184,6 +185,7 @@ export class Game extends Phaser.Scene {
   private frenzySwordEffectFadeElapsedTicks = -1;
   private healthIndicatorZoom = 0;
   private actionPromptHUD?: ActionPromptHUD;
+  private zoomHintHUD?: ZoomHintHUD;
   private rightKeys: Phaser.Input.Keyboard.Key[] = [];
   private jumpKeys: Phaser.Input.Keyboard.Key[] = [];
   private downKeys: Phaser.Input.Keyboard.Key[] = [];
@@ -741,6 +743,8 @@ export class Game extends Phaser.Scene {
     this.touchControls = new TouchControls(this, {
       down: () => this.playerEntity?.dropThroughPlatform(),
       jump: () => this.playerEntity?.jump(),
+      zoomIn: () => this.zoomIn(),
+      zoomOut: () => this.zoomOut(),
       attack: () => this.triggerAttackOrPickup(),
       throw: () => this.playerEntity?.throwSword(),
       setActionButtonPressed: (button, pressed) => {
@@ -749,6 +753,8 @@ export class Game extends Phaser.Scene {
       setSoundEnabled: (enabled) => this.sound.setMute(!enabled),
       setPickupHintEnabled: (enabled) => {
         this.pickupHintEnabled = enabled;
+        this.zoomHintHUD?.setHintsEnabled(enabled);
+        this.touchControls?.setZoomHintsEnabled(enabled);
       },
       setGamePaused: (paused) => {
         this.settingsPaused = paused;
@@ -764,6 +770,8 @@ export class Game extends Phaser.Scene {
           ? 'ALL LEVEL CLEARED!'
           : `LV ${String(this.selectedLevelNumber).padStart(2, '0')}`,
     });
+    this.touchControls.setZoomTarget(this.targetZoom);
+    this.touchControls.setZoomHintsEnabled(this.pickupHintEnabled);
 
     const spawnResult = spawnEntities(
       this.tilemap,
@@ -951,6 +959,11 @@ export class Game extends Phaser.Scene {
       this.scale.off('resize', this.layoutHealthIndicator, this);
     });
     this.actionPromptHUD = new ActionPromptHUD(this);
+    this.zoomHintHUD = new ZoomHintHUD(this, this.targetZoom);
+    this.zoomHintHUD.setHintsEnabled(this.pickupHintEnabled);
+    this.zoomHintHUD.setInputMode(
+      this.touchControls.areTouchControlsEnabled ? 'touch' : 'keyboard'
+    );
     this.actionPromptHUD.setWorldToScreen(({ x, y }) => {
       const currentCamera = this.cameras.main;
       const originX = currentCamera.width * currentCamera.originX;
@@ -969,6 +982,7 @@ export class Game extends Phaser.Scene {
       };
     });
     this.events.once('shutdown', () => this.actionPromptHUD?.destroy());
+    this.events.once('shutdown', () => this.zoomHintHUD?.destroy());
     this.sparksGraphics = this.add.graphics().setDepth(RENDER_DEPTH.DEBUG);
     this.tilemap.frontRender(
       this,
@@ -1023,12 +1037,12 @@ export class Game extends Phaser.Scene {
       return;
     }
     if (this.settingsPaused && !this.irisTransition?.isActive) {
-      this.touchControls?.update();
+      this.updateTouchControls();
       return;
     }
 
     if (!this.playerSprite || !this.playerEntity || !this.tilemap) {
-      this.touchControls?.update();
+      this.updateTouchControls();
       return;
     }
 
@@ -1057,7 +1071,14 @@ export class Game extends Phaser.Scene {
 
     const alpha = Math.min(this.tickAccumulator / tickDuration, 1.0);
     this.renderInterpolated(alpha);
+    this.updateTouchControls();
+  }
+
+  private updateTouchControls(): void {
     this.touchControls?.update();
+    this.zoomHintHUD?.setInputMode(
+      this.touchControls?.areTouchControlsEnabled ? 'touch' : 'keyboard'
+    );
   }
 
   private fixedTick(): void {
@@ -1515,6 +1536,7 @@ export class Game extends Phaser.Scene {
       (this.scroll[1] - this.previousScroll[1]) * alpha;
     this.cameras.main.setZoom(renderZoom);
     this.cameras.main.setScroll(interpolatedScrollX, interpolatedScrollY);
+    this.zoomHintHUD?.setCameraZoom(renderZoom);
     if (this.currentZoom !== this.healthIndicatorZoom) {
       this.layoutHealthIndicator();
     }
@@ -2357,6 +2379,8 @@ export class Game extends Phaser.Scene {
       this.targetZoom = 3.0;
     }
     if (previousZoom !== this.targetZoom) {
+      this.zoomHintHUD?.setTargetZoom(this.targetZoom);
+      this.touchControls?.setZoomTarget(this.targetZoom);
       this.touchControls?.showZoomTransition(this.targetZoom);
     }
   }
@@ -2371,6 +2395,8 @@ export class Game extends Phaser.Scene {
       this.targetZoom = 0.5;
     }
     if (previousZoom !== this.targetZoom) {
+      this.zoomHintHUD?.setTargetZoom(this.targetZoom);
+      this.touchControls?.setZoomTarget(this.targetZoom);
       this.touchControls?.showZoomTransition(this.targetZoom);
     }
   }
@@ -2385,6 +2411,8 @@ export class Game extends Phaser.Scene {
 
   public setTargetZoom(zoom: number): void {
     this.targetZoom = zoom;
+    this.zoomHintHUD?.setTargetZoom(zoom);
+    this.touchControls?.setZoomTarget(zoom);
   }
 
   public getDisplayWidth(): number {
