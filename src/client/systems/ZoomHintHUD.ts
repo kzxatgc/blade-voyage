@@ -38,7 +38,7 @@ export class ZoomHintHUD {
     this.root = scene.add
       .container(scene.scale.width / 2, scene.scale.height / 2)
       .setScrollFactor(0)
-      .setDepth(RENDER_DEPTH.HUD_OVERLAY)
+      .setDepth(RENDER_DEPTH.HUD)
       .setScale(1 / scene.cameras.main.zoom);
     this.scene.scale.on('resize', this.layout, this);
     this.layout();
