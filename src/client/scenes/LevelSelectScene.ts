@@ -73,8 +73,8 @@ type PageArrow = {
 export class LevelSelectScene extends Phaser.Scene {
   private pageIndex = 0;
   private cardGroup?: Phaser.GameObjects.Container;
-  private previousArrow?: PageArrow;
-  private nextArrow?: PageArrow;
+  private previousArrow: PageArrow | undefined;
+  private nextArrow: PageArrow | undefined;
   private levelPickerGroup!: Phaser.GameObjects.Container;
   private dailyButton?: Phaser.GameObjects.Container;
   private dailyButtonLeft?: Phaser.GameObjects.Image;
@@ -490,22 +490,26 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.previousArrow?.container.destroy(true);
     this.nextArrow?.container.destroy(true);
-    this.previousArrow = this.createPageArrow(
-      panelSide + PANEL_ARROW_INSET + arrowOffset,
-      height / 2,
-      true,
-      navButtonSize
-    );
-    this.nextArrow = this.createPageArrow(
-      width - panelSide - PANEL_ARROW_INSET - arrowOffset,
-      height / 2,
-      false,
-      navButtonSize
-    );
-    this.levelPickerGroup.add([
-      this.previousArrow.container,
-      this.nextArrow.container,
-    ]);
+    this.previousArrow = undefined;
+    this.nextArrow = undefined;
+    if (LEVEL_PAGE_COUNT > 1) {
+      this.previousArrow = this.createPageArrow(
+        panelSide + PANEL_ARROW_INSET + arrowOffset,
+        height / 2,
+        true,
+        navButtonSize
+      );
+      this.nextArrow = this.createPageArrow(
+        width - panelSide - PANEL_ARROW_INSET - arrowOffset,
+        height / 2,
+        false,
+        navButtonSize
+      );
+      this.levelPickerGroup.add([
+        this.previousArrow.container,
+        this.nextArrow.container,
+      ]);
+    }
 
     this.layoutDailyButton(panelWidth, panelTop, unitScale);
     this.layoutSoundControl();
