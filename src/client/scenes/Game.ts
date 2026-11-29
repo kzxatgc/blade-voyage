@@ -754,7 +754,6 @@ export class Game extends Phaser.Scene {
       setPickupHintEnabled: (enabled) => {
         this.pickupHintEnabled = enabled;
         this.zoomHintHUD?.setHintsEnabled(enabled);
-        this.touchControls?.setZoomHintsEnabled(enabled);
       },
       setGamePaused: (paused) => {
         this.settingsPaused = paused;
@@ -771,7 +770,6 @@ export class Game extends Phaser.Scene {
           : `LV ${String(this.selectedLevelNumber).padStart(2, '0')}`,
     });
     this.touchControls.setZoomTarget(this.targetZoom);
-    this.touchControls.setZoomHintsEnabled(this.pickupHintEnabled);
 
     const spawnResult = spawnEntities(
       this.tilemap,
@@ -959,6 +957,9 @@ export class Game extends Phaser.Scene {
       this.scale.off('resize', this.layoutHealthIndicator, this);
     });
     this.actionPromptHUD = new ActionPromptHUD(this);
+    this.actionPromptHUD.setTouchControlsEnabled(
+      this.touchControls.areTouchControlsEnabled
+    );
     this.zoomHintHUD = new ZoomHintHUD(this, this.targetZoom);
     this.zoomHintHUD.setHintsEnabled(this.pickupHintEnabled);
     this.zoomHintHUD.setInputMode(
@@ -1076,8 +1077,12 @@ export class Game extends Phaser.Scene {
 
   private updateTouchControls(): void {
     this.touchControls?.update();
+    const touchControlsEnabled = Boolean(
+      this.touchControls?.areTouchControlsEnabled
+    );
+    this.actionPromptHUD?.setTouchControlsEnabled(touchControlsEnabled);
     this.zoomHintHUD?.setInputMode(
-      this.touchControls?.areTouchControlsEnabled ? 'touch' : 'keyboard'
+      touchControlsEnabled ? 'touch' : 'keyboard'
     );
   }
 

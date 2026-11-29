@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { RENDER_DEPTH } from '../../shared/constants';
 import { getActionPromptKeycapFrame } from './ActionPromptHUD';
-import { getActionPromptUnitScale } from './ActionPromptLayout';
+import { getActionPromptScale } from './ActionPromptLayout';
 import {
   getTouchZoomHintPlacement,
   getZoomHintVisibility,
@@ -80,7 +80,7 @@ export class ZoomHintHUD {
     const canvasBounds = this.scene.game.canvas.getBoundingClientRect();
     const canvasWidth = canvasBounds.width > 0 ? canvasBounds.width : width;
     const canvasHeight = canvasBounds.height > 0 ? canvasBounds.height : height;
-    this.unitScale = getActionPromptUnitScale(
+    this.unitScale = getActionPromptScale(
       width,
       height,
       canvasWidth,

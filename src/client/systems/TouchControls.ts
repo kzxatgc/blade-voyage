@@ -205,7 +205,6 @@ export class TouchControls {
   private lastCanvasHeight = 0;
   private lastButtonSize = 0;
   private targetZoom = DEFAULT_ZOOM;
-  private zoomHintsEnabled = true;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -291,11 +290,6 @@ export class TouchControls {
 
   setZoomTarget(targetZoom: number): void {
     this.targetZoom = targetZoom;
-    this.updateZoomButtonVisibility();
-  }
-
-  setZoomHintsEnabled(enabled: boolean): void {
-    this.zoomHintsEnabled = enabled;
     this.updateZoomButtonVisibility();
   }
 
@@ -1248,14 +1242,10 @@ export class TouchControls {
     const visibility = getZoomHintVisibility(this.targetZoom);
     this.buttons
       .get('zoomIn')
-      ?.setVisible(
-        this.enabled && this.zoomHintsEnabled && visibility.zoomIn
-      );
+      ?.setVisible(this.enabled && visibility.zoomIn);
     this.buttons
       .get('zoomOut')
-      ?.setVisible(
-        this.enabled && this.zoomHintsEnabled && visibility.zoomOut
-      );
+      ?.setVisible(this.enabled && visibility.zoomOut);
   }
 
   private releaseActionButtonHints(): void {

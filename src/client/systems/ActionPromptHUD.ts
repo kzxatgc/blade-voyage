@@ -1,7 +1,10 @@
 import * as Phaser from 'phaser';
 import { RENDER_DEPTH } from '../../shared/constants';
 import { SETTINGS_UI_SCALE_BREAKPOINT_CSS } from './SettingsUI';
-import { getActionPromptUnitScale } from './ActionPromptLayout';
+import {
+  getActionPromptScale,
+  getActionPromptScreenPlacement,
+} from './ActionPromptLayout';
 
 const ACTION_PROMPT_MIN_EDGE_PADDING_CSS = 11;
 const ACTION_PROMPT_EDGE_PADDING_RANGE_CSS = 3;
@@ -99,8 +102,10 @@ export class ActionPromptHUD {
   private signature = '';
   private announcedText = '';
   private unitScale = 1;
+  private touchControlsEnabled = false;
   private lastWidth = 0;
   private lastHeight = 0;
+  private lastCanvasWidth = 0;
   private lastZoom = 0;
   private holdProgress = 0;
   private isShown = false;
@@ -261,6 +266,14 @@ export class ActionPromptHUD {
     this.positionRows();
   }
 
+  setTouchControlsEnabled(enabled: boolean): void {
+    if (this.touchControlsEnabled === enabled) {
+      return;
+    }
+    this.touchControlsEnabled = enabled;
+    this.positionRows();
+  }
+
   destroy(): void {
     if (this.destroyed) {
       return;
@@ -300,7 +313,7 @@ export class ActionPromptHUD {
     const canvasWidth = canvasBounds.width > 0 ? canvasBounds.width : width;
     const canvasHeight = canvasBounds.height > 0 ? canvasBounds.height : height;
     const zoom = this.scene.cameras.main.zoom;
-    const unitScale = getActionPromptUnitScale(
+    const unitScale = getActionPromptScale(
       width,
       height,
       canvasWidth,
@@ -309,12 +322,14 @@ export class ActionPromptHUD {
     const changed =
       width !== this.lastWidth ||
       height !== this.lastHeight ||
+      canvasWidth !== this.lastCanvasWidth ||
       unitScale !== this.unitScale ||
       zoom !== this.lastZoom;
 
     this.unitScale = unitScale;
     this.lastWidth = width;
     this.lastHeight = height;
+    this.lastCanvasWidth = canvasWidth;
     this.lastZoom = zoom;
     this.root.setPosition(width / 2, height / 2).setScale(1 / zoom);
 
@@ -479,12 +494,25 @@ export class ActionPromptHUD {
       ACTION_PROMPT_MIN_EDGE_PADDING_CSS +
       ACTION_PROMPT_EDGE_PADDING_RANGE_CSS *
         Math.min(1, width / SETTINGS_UI_SCALE_BREAKPOINT_CSS);
+    const maxRowWidth = this.getMaxRowWidth();
+    const screenPlacement = worldPoint
+      ? undefined
+      : getActionPromptScreenPlacement(
+          width,
+          height,
+          this.lastCanvasWidth,
+          this.unitScale,
+          maxRowWidth,
+          totalHeight,
+          edgePadding,
+          this.touchControlsEnabled
+        );
     const x = worldPoint
-      ? worldPoint.x - width / 2 - this.getMaxRowWidth() / 2
-      : -width / 2 + edgePadding * this.unitScale;
+      ? worldPoint.x - width / 2 - maxRowWidth / 2
+      : (screenPlacement?.x ?? -width / 2 + edgePadding * this.unitScale);
     const top = worldPoint
       ? worldPoint.y - height / 2 - totalHeight - 4 * this.unitScale
-      : -totalHeight / 2;
+      : (screenPlacement?.top ?? -totalHeight / 2);
 
     let nextY = top;
     for (const row of this.rowLayouts) {
