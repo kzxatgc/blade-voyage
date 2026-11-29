@@ -166,15 +166,15 @@ void describe('Sword entity', () => {
   void it('starts blinking 2.5 seconds before pickup despawn', () => {
     const sword = new Sword([100, 100]);
 
-    sword.timer = 449;
+    sword.timer = 329;
     assert.equal(sword.isBlinking(), false);
 
-    sword.timer = 462;
+    sword.timer = 342;
     assert.equal(sword.isBlinking(), true);
 
-    sword.timer = 546;
+    sword.timer = 420;
     assert.equal(sword.isBlinking(), true);
-    sword.timer = 553;
+    sword.timer = 427;
     assert.equal(sword.isBlinking(), false);
   });
 
@@ -279,11 +279,11 @@ void describe('Swords manager', () => {
       off_grid_tiles: [],
     });
 
-    // Mock RNG to pass the 2% probability check and use its value for offsets
+    // Mock RNG to pass the 4% probability check and use its value for offsets
     let callCount = 0;
     const mockRng = () => {
       callCount++;
-      return 0.015; // passes < 0.02
+      return 0.03; // passes < 0.04
     };
 
     const manager = new Swords([0, 0], mockRng);
@@ -291,10 +291,10 @@ void describe('Swords manager', () => {
 
     assert.ok(spawned !== null);
     assert.equal(manager.swords.length, 1);
-    // renderPos = [64 + 32 * (0.015 * 0.2 + 0.1), 160 - 60]
-    // 64 + 32 * 0.103 = 67.296, 100
+    // renderPos = [64 + 32 * (0.03 * 0.2 + 0.1), 160 - 60]
+    // 64 + 32 * 0.106 = 67.392, 100
     assert.equal(spawned.pos[1], 100);
-    assert.ok(Math.abs(spawned.pos[0] - 67.296) < 0.001);
+    assert.ok(Math.abs(spawned.pos[0] - 67.392) < 0.001);
   });
 
   void it('skips positions occupied by living or defeated enemies and multi-tile cannon parts', () => {
@@ -387,8 +387,8 @@ void describe('Swords manager', () => {
       off_grid_tiles: [],
     });
 
-    // RNG fails (< 0.02 condition not met)
-    const failingManager = new Swords([0, 0], () => 0.05);
+    // RNG fails (< 0.04 condition not met)
+    const failingManager = new Swords([0, 0], () => 0.04);
     const result1 = failingManager.spawnSword(tm);
     assert.equal(result1, null);
     assert.equal(failingManager.swords.length, 0);
@@ -418,7 +418,7 @@ void describe('Swords manager', () => {
     assert.equal(manager.swords.length, 0);
   });
 
-  void it('removes pickup swords after 10 seconds', () => {
+  void it('removes pickup swords after 8 seconds', () => {
     const tm = new Tilemap(32);
     tm.loadFromData({ tiles: {}, off_grid_tiles: [] });
 
@@ -426,17 +426,17 @@ void describe('Swords manager', () => {
     const manager = new Swords([0, 0], () => 0.5);
     const sword1 = new Sword([100, 100]);
     const sword2 = new Sword([200, 100]);
-    sword1.timer = 599;
-    sword2.timer = 600;
+    sword1.timer = 479;
+    sword2.timer = 480;
 
     manager.swords = [sword1, sword2];
 
     manager.update(tm);
 
-    // The 10-second-old pickup is removed; the younger pickup reaches 10 seconds.
+    // The 8-second-old pickup is removed; the younger pickup reaches 8 seconds.
     assert.equal(manager.swords.length, 1);
     assert.equal(manager.swords[0], sword1);
-    assert.equal(sword1.timer, 600);
+    assert.equal(sword1.timer, 480);
 
     // Next update removes sword1
     manager.update(tm);

@@ -7,9 +7,9 @@ import { Animation } from '../utils/Animation.ts';
 import { Sparks } from './Sparks.ts';
 import { BLINK_INTERVAL_TICKS, FAST_BLINK_INTERVAL_TICKS } from './Blink.ts';
 
-export const HEALTH_POTION_SPAWN_CHANCE = 0.00125;
-export const FRENZY_POTION_SPAWN_CHANCE = 0.0025;
-export const SHIELD_POTION_SPAWN_CHANCE = 0.0025;
+export const HEALTH_POTION_SPAWN_CHANCE = 0.0025;
+export const FRENZY_POTION_SPAWN_CHANCE = 0.005;
+export const SHIELD_POTION_SPAWN_CHANCE = 0.005;
 export const SHIELD_PARTICLE_COLORS = {
   lightGreen: [213, 255, 213],
   white: [255, 255, 255],
@@ -89,9 +89,9 @@ export function createShieldParticleBurst(
 }
 export const HEALTH_POTION_HEAL_AMOUNT = 1;
 const DEFAULT_POTION_LIFETIME_TICKS = 20 * TICK_RATE;
-export const HEALTH_POTION_LIFETIME_TICKS = 15 * TICK_RATE;
-export const FRENZY_POTION_LIFETIME_TICKS = 8 * TICK_RATE;
-export const SHIELD_POTION_LIFETIME_TICKS = 10 * TICK_RATE;
+export const HEALTH_POTION_LIFETIME_TICKS = 10 * TICK_RATE;
+export const FRENZY_POTION_LIFETIME_TICKS = 6 * TICK_RATE;
+export const SHIELD_POTION_LIFETIME_TICKS = 8 * TICK_RATE;
 export const POTION_BLINK_LEAD_TICKS = 2.5 * TICK_RATE;
 export const POTION_FAST_BLINK_LEAD_TICKS = TICK_RATE;
 

@@ -7,7 +7,8 @@ import { Sparks } from './Sparks.ts';
 import type { PlaySfxOptions } from './Audio.ts';
 
 const EMBEDDED_SWORD_SINK = 2;
-const SWORD_PICKUP_LIFETIME_TICKS = 10 * TICK_RATE;
+const SWORD_SPAWN_CHANCE = 0.04;
+const SWORD_PICKUP_LIFETIME_TICKS = 8 * TICK_RATE;
 const SWORD_PICKUP_BLINK_LEAD_TICKS = 2.5 * TICK_RATE;
 const SWORD_PICKUP_FAST_BLINK_LEAD_TICKS = TICK_RATE;
 
@@ -431,7 +432,7 @@ export class Swords {
       return null;
     }
 
-    if (!(this.random() < 0.02 && this.swords.length < 5)) {
+    if (!(this.random() < SWORD_SPAWN_CHANCE && this.swords.length < 5)) {
       return null;
     }
 

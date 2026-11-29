@@ -207,9 +207,9 @@ void describe('PotionSystem', () => {
     try {
       setDebugMode(true);
       DEBUG_CONFIG.boostPotionSpawnRates = false;
-      assert.equal(HEALTH_POTION_SPAWN_CHANCE, 0.00125);
-      assert.equal(FRENZY_POTION_SPAWN_CHANCE, 0.0025);
-      assert.equal(SHIELD_POTION_SPAWN_CHANCE, 0.0025);
+      assert.equal(HEALTH_POTION_SPAWN_CHANCE, 0.0025);
+      assert.equal(FRENZY_POTION_SPAWN_CHANCE, 0.005);
+      assert.equal(SHIELD_POTION_SPAWN_CHANCE, 0.005);
       const healthRate = new PotionSystem(() => 0.001);
       const frenzyRate = new PotionSystem(() => 0.002);
       const shieldRate = new PotionSystem(() => 0.002);
@@ -565,16 +565,16 @@ void describe('PotionSystem', () => {
   });
 
   void it('uses configured potion lifetimes and warning windows', () => {
-    assert.equal(HEALTH_POTION_LIFETIME_TICKS, 15 * TICK_RATE);
-    assert.equal(SHIELD_POTION_LIFETIME_TICKS, 10 * TICK_RATE);
-    assert.equal(FRENZY_POTION_LIFETIME_TICKS, 8 * TICK_RATE);
+    assert.equal(HEALTH_POTION_LIFETIME_TICKS, 10 * TICK_RATE);
+    assert.equal(SHIELD_POTION_LIFETIME_TICKS, 8 * TICK_RATE);
+    assert.equal(FRENZY_POTION_LIFETIME_TICKS, 6 * TICK_RATE);
     assert.equal(POTION_BLINK_LEAD_TICKS, 2.5 * TICK_RATE);
     assert.equal(POTION_FAST_BLINK_LEAD_TICKS, TICK_RATE);
 
     const potions = [
-      [new HealthPotion([100, 200]), HEALTH_POTION_LIFETIME_TICKS, 12.5, 14],
-      [new FrenzyPotion([140, 200]), FRENZY_POTION_LIFETIME_TICKS, 5.5, 7],
-      [new ShieldPotion([180, 200]), SHIELD_POTION_LIFETIME_TICKS, 7.5, 9],
+      [new HealthPotion([100, 200]), HEALTH_POTION_LIFETIME_TICKS, 7.5, 9],
+      [new FrenzyPotion([140, 200]), FRENZY_POTION_LIFETIME_TICKS, 3.5, 5],
+      [new ShieldPotion([180, 200]), SHIELD_POTION_LIFETIME_TICKS, 5.5, 7],
     ] as const;
 
     for (const [
