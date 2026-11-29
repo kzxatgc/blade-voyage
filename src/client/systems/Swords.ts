@@ -431,7 +431,7 @@ export class Swords {
       return null;
     }
 
-    if (!(this.random() < 0.01 && this.swords.length < 5)) {
+    if (!(this.random() < 0.02 && this.swords.length < 5)) {
       return null;
     }
 

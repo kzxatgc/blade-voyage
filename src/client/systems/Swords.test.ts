@@ -279,11 +279,11 @@ void describe('Swords manager', () => {
       off_grid_tiles: [],
     });
 
-    // Mock RNG to always pass probability (< 0.01) and use 0.5 for offsets
+    // Mock RNG to pass the 2% probability check and use its value for offsets
     let callCount = 0;
     const mockRng = () => {
       callCount++;
-      return 0.005; // passes < 0.01
+      return 0.015; // passes < 0.02
     };
 
     const manager = new Swords([0, 0], mockRng);
@@ -291,10 +291,10 @@ void describe('Swords manager', () => {
 
     assert.ok(spawned !== null);
     assert.equal(manager.swords.length, 1);
-    // renderPos = [64 + 32 * (0.005 * 0.2 + 0.1), 160 - 60]
-    // 64 + 32 * 0.101 = 67.232, 100
+    // renderPos = [64 + 32 * (0.015 * 0.2 + 0.1), 160 - 60]
+    // 64 + 32 * 0.103 = 67.296, 100
     assert.equal(spawned.pos[1], 100);
-    assert.ok(Math.abs(spawned.pos[0] - 67.232) < 0.001);
+    assert.ok(Math.abs(spawned.pos[0] - 67.296) < 0.001);
   });
 
   void it('skips positions occupied by living or defeated enemies and multi-tile cannon parts', () => {
@@ -387,7 +387,7 @@ void describe('Swords manager', () => {
       off_grid_tiles: [],
     });
 
-    // RNG fails (< 0.01 condition not met)
+    // RNG fails (< 0.02 condition not met)
     const failingManager = new Swords([0, 0], () => 0.05);
     const result1 = failingManager.spawnSword(tm);
     assert.equal(result1, null);

@@ -7,9 +7,9 @@ import { Animation } from '../utils/Animation.ts';
 import { Sparks } from './Sparks.ts';
 import { BLINK_INTERVAL_TICKS, FAST_BLINK_INTERVAL_TICKS } from './Blink.ts';
 
-export const HEALTH_POTION_SPAWN_CHANCE = 0.001;
+export const HEALTH_POTION_SPAWN_CHANCE = 0.00125;
 export const FRENZY_POTION_SPAWN_CHANCE = 0.0025;
-export const SHIELD_POTION_SPAWN_CHANCE = 0.001;
+export const SHIELD_POTION_SPAWN_CHANCE = 0.0025;
 export const SHIELD_PARTICLE_COLORS = {
   lightGreen: [213, 255, 213],
   white: [255, 255, 255],
@@ -45,7 +45,7 @@ const SHIELD_PARTICLE_PROFILES = {
     },
   ],
 } as const;
-export const DEBUG_POTION_SPAWN_CHANCE = 0.5;
+export const DEBUG_POTION_SPAWN_CHANCE = 0.25;
 export const POTION_HORIZONTAL_TILE_RANGE_LEFT = 4;
 export const POTION_HORIZONTAL_TILE_RANGE_RIGHT = 3;
 export const POTION_VERTICAL_TILE_RANGE_TOP = 2.5;

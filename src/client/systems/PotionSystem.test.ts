@@ -183,26 +183,28 @@ void describe('PotionSystem', () => {
     try {
       setDebugMode(true);
       DEBUG_CONFIG.boostPotionSpawnRates = false;
-      assert.equal(HEALTH_POTION_SPAWN_CHANCE, 0.001);
+      assert.equal(HEALTH_POTION_SPAWN_CHANCE, 0.00125);
       assert.equal(FRENZY_POTION_SPAWN_CHANCE, 0.0025);
-      assert.equal(SHIELD_POTION_SPAWN_CHANCE, 0.001);
-      const normalRates = new PotionSystem(() => 0.002);
-      assert.equal(normalRates.spawnHealthPotion(tilemap), null);
-      assert.notEqual(normalRates.spawnFrenzyPotion(tilemap), null);
-      assert.equal(normalRates.spawnShieldPotion(tilemap), null);
+      assert.equal(SHIELD_POTION_SPAWN_CHANCE, 0.0025);
+      const healthRate = new PotionSystem(() => 0.001);
+      const frenzyRate = new PotionSystem(() => 0.002);
+      const shieldRate = new PotionSystem(() => 0.002);
+      assert.notEqual(healthRate.spawnHealthPotion(tilemap), null);
+      assert.notEqual(frenzyRate.spawnFrenzyPotion(tilemap), null);
+      assert.notEqual(shieldRate.spawnShieldPotion(tilemap), null);
 
       setDebugMode(true);
       DEBUG_CONFIG.boostPotionSpawnRates = true;
-      const debugRates = new PotionSystem(() => 0.49);
+      const debugRates = new PotionSystem(() => 0.24);
       assert.notEqual(debugRates.spawnHealthPotion(tilemap), null);
       assert.notEqual(debugRates.spawnFrenzyPotion(tilemap), null);
       assert.notEqual(debugRates.spawnShieldPotion(tilemap), null);
-      assert.equal(DEBUG_POTION_SPAWN_CHANCE, 0.5);
+      assert.equal(DEBUG_POTION_SPAWN_CHANCE, 0.25);
 
       setDebugMode(false);
-      const normalRatesWhenDebugDisabled = new PotionSystem(() => 0.002);
+      const normalRatesWhenDebugDisabled = new PotionSystem(() => 0.02);
       assert.equal(normalRatesWhenDebugDisabled.spawnHealthPotion(tilemap), null);
-      assert.notEqual(normalRatesWhenDebugDisabled.spawnFrenzyPotion(tilemap), null);
+      assert.equal(normalRatesWhenDebugDisabled.spawnFrenzyPotion(tilemap), null);
       assert.equal(normalRatesWhenDebugDisabled.spawnShieldPotion(tilemap), null);
     } finally {
       setDebugMode(previousDebugEnabled);
