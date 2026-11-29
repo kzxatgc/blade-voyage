@@ -10,7 +10,6 @@ import {
   MAX_FRAME_DELTA,
   RENDER_DEPTH,
   TICK_RATE,
-  TILE_SIZE,
   WINDOW_HEIGHT,
   WINDOW_WIDTH,
   ZOOM_EASING_SPEED,
@@ -1484,8 +1483,7 @@ export class Game extends Phaser.Scene {
     const renderedPlayerY =
       this.previousPlayerPosition[1] +
       (this.playerEntity.pos[1] - this.previousPlayerPosition[1]) * alpha;
-    // Keep 32px tiles at whole-pixel widths during eased zoom transitions.
-    const renderZoom = Math.round(this.currentZoom * TILE_SIZE) / TILE_SIZE;
+    const renderZoom = this.currentZoom;
     const interpolatedScrollX =
       this.previousScroll[0] +
       (this.scroll[0] - this.previousScroll[0]) * alpha;
@@ -1493,10 +1491,7 @@ export class Game extends Phaser.Scene {
       this.previousScroll[1] +
       (this.scroll[1] - this.previousScroll[1]) * alpha;
     this.cameras.main.setZoom(renderZoom);
-    this.cameras.main.setScroll(
-      Math.round(interpolatedScrollX * renderZoom) / renderZoom,
-      Math.round(interpolatedScrollY * renderZoom) / renderZoom
-    );
+    this.cameras.main.setScroll(interpolatedScrollX, interpolatedScrollY);
     if (this.currentZoom !== this.healthIndicatorZoom) {
       this.layoutHealthIndicator();
     }
