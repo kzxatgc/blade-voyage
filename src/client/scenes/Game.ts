@@ -810,8 +810,9 @@ export class Game extends Phaser.Scene {
       ) {
         this.playerEntity?.checkDoubleTap(event.code);
       }
-      // Keyboard zoom hotkeys (+/= zoom in, -/_ zoom out)
+      // Keyboard zoom hotkeys (N, +/= zoom in; M, -/_ zoom out)
       if (
+        event.code === 'KeyN' ||
         event.code === 'NumpadAdd' ||
         event.code === 'Equal' ||
         event.key === '=' ||
@@ -819,6 +820,7 @@ export class Game extends Phaser.Scene {
       ) {
         this.zoomIn();
       } else if (
+        event.code === 'KeyM' ||
         event.code === 'NumpadSubtract' ||
         event.code === 'Minus' ||
         event.key === '-' ||
