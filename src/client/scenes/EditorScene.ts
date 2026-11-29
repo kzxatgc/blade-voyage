@@ -1092,6 +1092,11 @@ export class EditorScene extends Phaser.Scene {
   }
 
   private async saveMapToFile(filename: string, overwrite: boolean) {
+    if (!window.confirm(`Do you want to save to "${filename}"?`)) {
+      this.setActionStatus('Save canceled', '#334155');
+      return;
+    }
+
     this.setActionStatus('Saving...', '#334155');
 
     try {
