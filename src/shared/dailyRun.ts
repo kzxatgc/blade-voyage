@@ -106,7 +106,7 @@ export type DailyChallengeDefinition = {
 };
 
 export const DAILY_MAP_POOL: readonly DailyChallengeDefinition[] = [
-  { mapFile: 'maps/daily-01.json', cacheKey: 'daily-challenge-map-01' },
+  { mapFile: 'maps/d01.json', cacheKey: 'daily-challenge-map-01' },
 ];
 
 export function getDailyChallengeDefinition(

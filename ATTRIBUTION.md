@@ -459,7 +459,7 @@ These level layouts were authored for Blade Voyage and contain project-created t
   - `public/assets/maps/-1.json`
   - `public/assets/maps/0.json`
   - `public/assets/maps/1.json`
-  - `public/assets/maps/daily-01.json`
+  - `public/assets/maps/d01.json`
 
 ## 3. Press Start 2P Font
 

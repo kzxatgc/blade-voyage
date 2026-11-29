@@ -179,9 +179,9 @@ void describe('Daily challenge run metrics', () => {
     const { getDailyChallengeDefinition } = await import(dailyRunUrl);
 
     const testPool = [
-      { mapFile: 'maps/daily-01.json', cacheKey: 'daily-challenge-map-01' },
-      { mapFile: 'maps/daily-02.json', cacheKey: 'daily-challenge-map-02' },
-      { mapFile: 'maps/daily-03.json', cacheKey: 'daily-challenge-map-03' },
+      { mapFile: 'maps/d01.json', cacheKey: 'daily-challenge-map-01' },
+      { mapFile: 'maps/d02.json', cacheKey: 'daily-challenge-map-02' },
+      { mapFile: 'maps/d03.json', cacheKey: 'daily-challenge-map-03' },
     ];
 
     // Same date always resolves to same definition
@@ -191,7 +191,7 @@ void describe('Daily challenge run metrics', () => {
 
     // Resolves from default pool
     const defaultDef = getDailyChallengeDefinition('2026-11-28');
-    assert.equal(defaultDef.mapFile, 'maps/daily-01.json');
+    assert.equal(defaultDef.mapFile, 'maps/d01.json');
     assert.equal(defaultDef.cacheKey, 'daily-challenge-map-01');
 
     // Throws on empty pool
