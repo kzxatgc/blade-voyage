@@ -32,6 +32,10 @@ export type TouchControlActions = {
     button: 'attack' | 'throw',
     pressed: boolean
   ) => void;
+  setZoomButtonPressed: (
+    button: 'zoomIn' | 'zoomOut',
+    pressed: boolean
+  ) => void;
   setSoundEnabled: (enabled: boolean) => void;
   setPickupHintEnabled: (enabled: boolean) => void;
   setGamePaused: (paused: boolean) => void;
@@ -1203,6 +1207,8 @@ export class TouchControls {
 
     const attackWasPressed = [...this.activePointers.values()].includes('attack');
     const throwWasPressed = [...this.activePointers.values()].includes('throw');
+    const zoomInWasPressed = [...this.activePointers.values()].includes('zoomIn');
+    const zoomOutWasPressed = [...this.activePointers.values()].includes('zoomOut');
     this.activePointers.delete(pointerId);
     if (nextButton) {
       this.activePointers.set(pointerId, nextButton);
@@ -1210,11 +1216,19 @@ export class TouchControls {
 
     const attackIsPressed = [...this.activePointers.values()].includes('attack');
     const throwIsPressed = [...this.activePointers.values()].includes('throw');
+    const zoomInIsPressed = [...this.activePointers.values()].includes('zoomIn');
+    const zoomOutIsPressed = [...this.activePointers.values()].includes('zoomOut');
     if (attackWasPressed !== attackIsPressed) {
       this.actions.setActionButtonPressed('attack', attackIsPressed);
     }
     if (throwWasPressed !== throwIsPressed) {
       this.actions.setActionButtonPressed('throw', throwIsPressed);
+    }
+    if (zoomInWasPressed !== zoomInIsPressed) {
+      this.actions.setZoomButtonPressed('zoomIn', zoomInIsPressed);
+    }
+    if (zoomOutWasPressed !== zoomOutIsPressed) {
+      this.actions.setZoomButtonPressed('zoomOut', zoomOutIsPressed);
     }
 
     if (nextButton) {
@@ -1252,11 +1266,19 @@ export class TouchControls {
     const activeButtons = [...this.activePointers.values()];
     const pressedAttack = activeButtons.includes('attack');
     const pressedThrow = activeButtons.includes('throw');
+    const pressedZoomIn = activeButtons.includes('zoomIn');
+    const pressedZoomOut = activeButtons.includes('zoomOut');
     if (pressedAttack) {
       this.actions.setActionButtonPressed('attack', false);
     }
     if (pressedThrow) {
       this.actions.setActionButtonPressed('throw', false);
+    }
+    if (pressedZoomIn) {
+      this.actions.setZoomButtonPressed('zoomIn', false);
+    }
+    if (pressedZoomOut) {
+      this.actions.setZoomButtonPressed('zoomOut', false);
     }
   }
 

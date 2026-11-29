@@ -750,6 +750,9 @@ export class Game extends Phaser.Scene {
       setActionButtonPressed: (button, pressed) => {
         this.actionPromptHUD?.setTouchButtonPressed(button, pressed);
       },
+      setZoomButtonPressed: (button, pressed) => {
+        this.zoomHintHUD?.setTouchButtonPressed(button, pressed);
+      },
       setSoundEnabled: (enabled) => this.sound.setMute(!enabled),
       setPickupHintEnabled: (enabled) => {
         this.pickupHintEnabled = enabled;

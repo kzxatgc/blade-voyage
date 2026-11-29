@@ -10,9 +10,16 @@ import {
 } from './ZoomHintLayout';
 
 export type ZoomHintInputMode = 'keyboard' | 'touch';
+export type ZoomHintAction = 'zoomIn' | 'zoomOut';
 
 type ZoomHintGroup = {
   container: Phaser.GameObjects.Container;
+  background: Phaser.GameObjects.Rectangle;
+  keycap: Phaser.GameObjects.Image;
+  keycapX: number;
+  keycapY: number;
+  keycapScaleX: number;
+  keycapScaleY: number;
   width: number;
   height: number;
 };
@@ -25,9 +32,18 @@ const HINT_VERTICAL_PADDING_CSS = 5;
 const HINT_GAP_CSS = 12;
 const HINT_BOTTOM_MARGIN_CSS = 18;
 const HINT_FONT_SIZE_CSS = 8;
+const PRESSED_OUTLINE_COLOR = 0xffd16b;
+const PRESSED_OUTLINE_ALPHA = 0.95;
+const PRESSED_KEYCAP_TINT = 0xffe6a3;
+const ZOOM_KEY_ACTIONS: Readonly<Record<string, ZoomHintAction>> = {
+  KeyN: 'zoomIn',
+  KeyM: 'zoomOut',
+};
 
 export class ZoomHintHUD {
   private readonly root: Phaser.GameObjects.Container;
+  private readonly pressedKeys = new Set<ZoomHintAction>();
+  private readonly pressedTouchButtons = new Set<ZoomHintAction>();
   private targetZoom: number;
   private unitScale = 1;
   private inputMode: ZoomHintInputMode = 'keyboard';
@@ -43,6 +59,12 @@ export class ZoomHintHUD {
       .setDepth(RENDER_DEPTH.HUD)
       .setScale(1 / scene.cameras.main.zoom);
     this.scene.scale.on('resize', this.layout, this);
+    this.scene.input.keyboard?.on('keydown', this.handleKeyDown);
+    this.scene.input.keyboard?.on('keyup', this.handleKeyUp);
+    this.scene.game.canvas.ownerDocument.defaultView?.addEventListener(
+      'blur',
+      this.handleBlur
+    );
     this.layout();
   }
 
@@ -69,8 +91,23 @@ export class ZoomHintHUD {
     this.root.setScale(1 / cameraZoom);
   }
 
+  setTouchButtonPressed(button: ZoomHintAction, pressed: boolean): void {
+    if (pressed) {
+      this.pressedTouchButtons.add(button);
+    } else {
+      this.pressedTouchButtons.delete(button);
+    }
+    this.applyGroupPressedState(button);
+  }
+
   destroy(): void {
     this.scene.scale.off('resize', this.layout, this);
+    this.scene.input.keyboard?.off('keydown', this.handleKeyDown);
+    this.scene.input.keyboard?.off('keyup', this.handleKeyUp);
+    this.scene.game.canvas.ownerDocument.defaultView?.removeEventListener(
+      'blur',
+      this.handleBlur
+    );
     this.root.destroy(true);
   }
 
@@ -107,6 +144,8 @@ export class ZoomHintHUD {
     this.root
       .setPosition(width / 2, height / 2)
       .setScale(1 / this.scene.cameras.main.zoom);
+    this.applyGroupPressedState('zoomIn');
+    this.applyGroupPressedState('zoomOut');
     this.updateVisibility();
   }
 
@@ -153,8 +192,72 @@ export class ZoomHintHUD {
       keycap,
       text,
     ]);
-    return { container, width, height };
+    return {
+      container,
+      background,
+      keycap,
+      keycapX: horizontalPadding,
+      keycapY: height / 2,
+      keycapScaleX: keycap.scaleX,
+      keycapScaleY: keycap.scaleY,
+      width,
+      height,
+    };
   }
+
+  private applyGroupPressedState(action: ZoomHintAction): void {
+    const group = action === 'zoomIn' ? this.zoomInGroup : this.zoomOutGroup;
+    if (!group) {
+      return;
+    }
+
+    const pressed =
+      this.pressedKeys.has(action) || this.pressedTouchButtons.has(action);
+    group.background.setStrokeStyle(
+      this.unitScale,
+      pressed ? PRESSED_OUTLINE_COLOR : 0xffffff,
+      pressed ? PRESSED_OUTLINE_ALPHA : 0.25
+    );
+    group.keycap
+      .setPosition(
+        group.keycapX,
+        group.keycapY + (pressed ? 2 * this.unitScale : 0)
+      )
+      .setScale(
+        group.keycapScaleX * (pressed ? 0.96 : 1),
+        group.keycapScaleY * (pressed ? 0.96 : 1)
+      );
+    if (pressed) {
+      group.keycap.setTint(PRESSED_KEYCAP_TINT);
+    } else {
+      group.keycap.clearTint();
+    }
+  }
+
+  private readonly handleKeyDown = (event: KeyboardEvent): void => {
+    const action = ZOOM_KEY_ACTIONS[event.code];
+    if (!action) {
+      return;
+    }
+    this.pressedKeys.add(action);
+    this.applyGroupPressedState(action);
+  };
+
+  private readonly handleKeyUp = (event: KeyboardEvent): void => {
+    const action = ZOOM_KEY_ACTIONS[event.code];
+    if (!action) {
+      return;
+    }
+    this.pressedKeys.delete(action);
+    this.applyGroupPressedState(action);
+  };
+
+  private readonly handleBlur = (): void => {
+    for (const action of this.pressedKeys) {
+      this.pressedKeys.delete(action);
+      this.applyGroupPressedState(action);
+    }
+  };
 
   private updateVisibility(): void {
     const width = this.scene.scale.width;
