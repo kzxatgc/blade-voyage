@@ -14,6 +14,7 @@ Before laying out tiles, establish or infer from the request:
 - Target filename and whether the map is a numbered level, daily challenge, or ending map.
 - Theme, intended mood, map footprint, start and finish, route shape, landmarks, and expected session length.
 - Difficulty target, jumps/gaps, safe areas, enemy types/counts, cannon placement, and whether sword/potion drops should be likely in particular areas.
+- Include intentional, theme-appropriate environmental decoration in every new map; for a tropical setting, add palm trees as scenery while keeping the route and important entities readable.
 - Any special wall, vertical-thickness, or rendering-layer requirement.
 
 Ask only about choices that materially affect the design. If the user gave enough direction, proceed and state aesthetic assumptions rather than blocking on minor details.
@@ -60,7 +61,9 @@ Recheck code when a rule may have changed; don't let this document override newe
 - Player body size is 20 by 28 pixels, with a two-jump allowance. Each jump sets vertical velocity to `-8`; gravity is `0.5` and maximum fall speed is `5`. Horizontal base movement is 2 pixels per tick, with a temporary run boost after a quick same-direction double-tap.
 - Use those values as constraints, not as a replacement for playtesting. Check every intended jump, landing, drop, passage, and return route in-game. Consider the actual collision box rather than the sprite art.
 - Grass collision uses full 32-by-32 tile rectangles; there are no grass slopes or partial wall shapes. Build continuous full-tile barriers for solid walls.
+- Place scenery deliberately rather than leaving a map visually bare. Use animated back-layer palm variants for non-colliding tropical decoration; use front-layer palm variants only when their one-way platforms are intended gameplay surfaces. Keep foliage clear of spawn markers, hazards, and critical sightlines, and verify it renders in gameplay.
 - Measure both wall axes explicitly: vertical run is rows times 32 pixels; horizontal thickness is columns times 32 pixels. A one-tile continuous wall is sufficient to stop the current 19-pixel-wide thrown sword under the current collision step. Greater thickness can serve level design, but doesn't change draw depth or prevent drops on the wall's top.
+- If the design calls for a closed/bounded play area, make its collision perimeter continuous so the player, enemies, and swords cannot leave the playable space or fall through its floor. Close gaps at corners and seams; extend side barriers above reachable jump height and continue the floor beneath the whole traversable area. Decorative tiles, spawners, and one-way platforms are not substitutes for solid boundary tiles. If the level is intentionally open, define a safe recovery or out-of-bounds behavior instead of assuming the map edge blocks movement.
 - Spawner tiles are consumed as spawn markers by `spawnEntities()`. A player spawner must use variant 0; variants 1-3 create enemies. The system searches downward from below the marker for grass, then adjusts up through contiguous grass to find a surface. Put a clear, safe solid floor below every spawner, within its search range, and leave room for the entity's hitbox.
 - `findFloorY()` only walks upward while its row index is greater than zero. Avoid placing a spawner under a continuous solid column that extends through row 0 into negative rows unless that behavior has been changed and tested.
 
@@ -81,9 +84,9 @@ Recheck code when a rule may have changed; don't let this document override newe
 - Visual depth is separate from physical collision: front tiles are depth 4, airborne swords and entities depth 5, and landed swords depth 2. For an apparent foreground/background error, inspect depth and occlusion before adding wall rows.
 - Use the debug sword/potion spawn-range visualizations where available. Inspect candidate positions, not just the visible spawn animation.
 
-## 8. Wall measurement reference: `1.json`
+## 8. Wall measurement reference: original `0.json`
 
-In `public/assets/maps/1.json`, the bounds are `x=7..32`, `y=2..18`, with 32-pixel tiles:
+In the original `public/assets/maps/0.json`, the bounds are `x=7..32`, `y=2..18`, with 32-pixel tiles:
 
 - Left outer mass, columns `x=7..14`: uninterrupted rows `y=2..18` (17 rows / 544 pixels tall), 8 columns / 256 pixels wide.
 - Right outer mass, columns `x=26..32`: uninterrupted rows `y=2..18` (17 rows / 544 pixels tall), 7 columns / 224 pixels wide.
@@ -112,12 +115,13 @@ For every created or materially edited map:
 2. Confirm a player spawner exists, resolves to the intended floor, has safe headroom, and isn't embedded in or under an unintended continuous wall. Check that enemy spawners have viable floors and room.
 3. Measure critical wall runs in both axes. Verify solid tiles are continuous at corners and there are no one-cell gaps where a barrier is intended.
 4. Review reachable routes using the current jump/fall behavior. Test start-to-finish, backtracking if intended, every required jump, fall recovery, and collision from both sides of walls.
-5. Inspect cannon directions and firing lanes; verify player warning/reaction space and that cannons aren't mistaken for solid blocks.
-6. Enumerate grass tiles with sword/potion-eligible variants near the player and tall walls. Confirm actual top exposure, range eligibility, and a traversable player route to every sword candidate that could spawn; do not treat proximity, wall thickness, or debug range visualization as proof of reachability.
-7. Inspect front/back foliage in actual gameplay; editor visibility alone does not prove that the runtime renders the chosen off-grid status.
-8. Test the map at normal zoom and check that terrain, hazards, spawners, and platforms remain visually readable and don't obscure one another.
-9. If only JSON changes, parse and validate the map and playtest it. If code or registration changes, add focused tests and run `npm run test:unit`, `npm run test:types`, and `npm run lint`.
-10. Report the exact file, map bounds, key wall dimensions, spawn/hazard placements, validation performed, and any unverified assumptions.
+5. If the map is meant to be closed/bounded, inspect the entire solid perimeter (including floor, sides, corners, and any roof needed to prevent escape). Verify players, enemies, and sword entities cannot leave through gaps or jump over the boundary. If the map is intentionally open, confirm the fall/out-of-bounds response is safe and intentional.
+6. Inspect cannon directions and firing lanes; verify player warning/reaction space and that cannons aren't mistaken for solid blocks.
+7. Enumerate grass tiles with sword/potion-eligible variants near the player and tall walls. Confirm actual top exposure, range eligibility, and a traversable player route to every sword candidate that could spawn; do not treat proximity, wall thickness, or debug range visualization as proof of reachability.
+8. Confirm the map has intentional, theme-appropriate decoration (including palm trees for tropical maps). Inspect front/back foliage in actual gameplay; editor visibility alone does not prove that the runtime renders the chosen off-grid status. Check that scenery doesn't obscure routes, entities, or hazards.
+9. Test the map at normal zoom and check that terrain, hazards, spawners, and platforms remain visually readable and don't obscure one another.
+10. If only JSON changes, parse and validate the map and playtest it. If code or registration changes, add focused tests and run `npm run test:unit`, `npm run test:types`, and `npm run lint`.
+11. Report the exact file, map bounds, key wall dimensions, spawn/hazard placements, validation performed, and any unverified assumptions.
 
 ## References
 

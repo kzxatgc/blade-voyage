@@ -2229,18 +2229,30 @@ export class Game extends Phaser.Scene {
   }
 
   public zoomIn(): void {
-    if (this.targetZoom < 2.0) {
+    const previousZoom = this.targetZoom;
+    if (this.targetZoom < 1.0) {
+      this.targetZoom = 1.0;
+    } else if (this.targetZoom < 2.0) {
       this.targetZoom = 2.0;
     } else if (this.targetZoom < 3.0) {
       this.targetZoom = 3.0;
     }
+    if (previousZoom !== this.targetZoom) {
+      this.touchControls?.showZoomTransition(this.targetZoom);
+    }
   }
 
   public zoomOut(): void {
+    const previousZoom = this.targetZoom;
     if (this.targetZoom > 2.0) {
       this.targetZoom = 2.0;
     } else if (this.targetZoom > 1.0) {
       this.targetZoom = 1.0;
+    } else if (this.targetZoom > 0.5) {
+      this.targetZoom = 0.5;
+    }
+    if (previousZoom !== this.targetZoom) {
+      this.touchControls?.showZoomTransition(this.targetZoom);
     }
   }
 

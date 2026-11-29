@@ -358,7 +358,7 @@ export class EditorScene extends Phaser.Scene {
           'Wheel: Cycle subtype or variant',
           'Shift + wheel: Switch tile category',
           'Middle mouse drag: Pan the view',
-          'Ctrl + wheel: Zoom (1.00x-3.00x)',
+          'Ctrl + wheel: Zoom (0.50x-3.00x)',
           'G: Toggle grid snapping',
           'B: Toggle front/back depth',
           'Space: Auto-tile grass',
@@ -970,7 +970,7 @@ export class EditorScene extends Phaser.Scene {
     const camera = this.cameras.main;
     const centerWorldX = camera.scrollX + camera.width / 2;
     const centerWorldY = camera.scrollY + camera.height / 2;
-    this.zoom = Math.max(1, Math.min(3, this.zoom * 2 ** this.zoomVelocity));
+    this.zoom = Math.max(0.5, Math.min(3, this.zoom * 2 ** this.zoomVelocity));
     camera.setZoom(this.zoom);
     this.zoomText?.setText(`Zoom: ${this.getZoomLabel()}`);
     camera.setScroll(

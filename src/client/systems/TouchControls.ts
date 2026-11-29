@@ -79,6 +79,11 @@ const SETTINGS_ITEM_MIN_GAP_CSS = 54.75;
 const SETTINGS_LEVEL_BOTTOM_MARGIN_CSS = 32;
 const SETTINGS_HOME_X_CSS = -84;
 const SETTINGS_HOME_ICON_SIZE_CSS = 64;
+const ZOOM_INDICATOR_FONT_SIZE_CSS = 16;
+const ZOOM_INDICATOR_DOT_SCALE = 0.4;
+const ZOOM_INDICATOR_GAP_CSS = 8;
+const ZOOM_INDICATOR_HOLD_MS = 850;
+const ZOOM_INDICATOR_FADE_MS = 250;
 const SETTINGS_CENTER_ITEM_OPTICAL_OFFSET_CSS = 1.25;
 const SETTINGS_ITEM_X_CSS: Record<SettingsItem, number> = {
   sound: -28,
@@ -142,6 +147,12 @@ export class TouchControls {
   private settingsRoot!: Phaser.GameObjects.Container;
   private settingsMenu!: Phaser.GameObjects.Container;
   private settingsBackdrop!: Phaser.GameObjects.Rectangle;
+  private zoomTransitionIndicator!: Phaser.GameObjects.Container;
+  private zoomTransitionWholeText!: Phaser.GameObjects.BitmapText;
+  private zoomTransitionDotText!: Phaser.GameObjects.BitmapText;
+  private zoomTransitionFractionText!: Phaser.GameObjects.BitmapText;
+  private zoomTransitionTarget: number | undefined;
+  private zoomTransitionHideTimer: Phaser.Time.TimerEvent | undefined;
   private settingsPanelImage!: Phaser.GameObjects.Image;
   private settingsHomeIcon!: Phaser.GameObjects.Image;
   private settingsLevelLabel!: Phaser.GameObjects.BitmapText;
@@ -211,6 +222,7 @@ export class TouchControls {
   }
 
   update(): void {
+    this.updateZoomTransitionIndicator();
     if (this.modalBlocked) {
       return;
     }
@@ -275,8 +287,19 @@ export class TouchControls {
     this.updateVisibility(this.getCanvasWidth());
   }
 
+  showZoomTransition(toZoom: number): void {
+    this.zoomTransitionHideTimer?.remove(false);
+    this.zoomTransitionHideTimer = undefined;
+    this.scene.tweens.killTweensOf(this.zoomTransitionIndicator);
+    this.zoomTransitionTarget = toZoom;
+    this.updateZoomTransitionValue(this.scene.cameras.main.zoom);
+    this.zoomTransitionIndicator.setVisible(true).setAlpha(1);
+  }
+
   destroy(): void {
     this.releaseActionButtonHints();
+    this.zoomTransitionHideTimer?.remove(false);
+    this.scene.tweens.killTweensOf(this.zoomTransitionIndicator);
     this.touchPrimaryInputQuery.removeEventListener(
       'change',
       this.handleInputModeChange
@@ -514,6 +537,48 @@ export class TouchControls {
     this.setPointerButton(pointer.id);
   }
 
+  private updateZoomTransitionIndicator(): void {
+    const target = this.zoomTransitionTarget;
+    if (
+      target === undefined ||
+      !this.zoomTransitionIndicator.visible
+    ) {
+      return;
+    }
+
+    const zoom = this.scene.cameras.main.zoom;
+    this.updateZoomTransitionValue(zoom);
+    if (
+      this.zoomTransitionHideTimer ||
+      Math.abs(zoom - target) > 0.001
+    ) {
+      return;
+    }
+
+    this.zoomTransitionHideTimer = this.scene.time.delayedCall(
+      ZOOM_INDICATOR_HOLD_MS,
+      () => {
+        this.zoomTransitionHideTimer = undefined;
+        this.zoomTransitionTarget = undefined;
+        this.scene.tweens.add({
+          targets: this.zoomTransitionIndicator,
+          alpha: 0,
+          duration: ZOOM_INDICATOR_FADE_MS,
+          onComplete: () => {
+            this.zoomTransitionIndicator.setVisible(false).setAlpha(1);
+          },
+        });
+      }
+    );
+  }
+
+  private updateZoomTransitionValue(zoom: number): void {
+    const [whole = '0', fraction = '0'] = zoom.toFixed(1).split('.');
+    this.zoomTransitionWholeText.setText(whole);
+    this.zoomTransitionDotText.setText('0');
+    this.zoomTransitionFractionText.setText(`${fraction}X`);
+  }
+
   private createSettingsUI(): void {
     this.settingsBackdrop = this.scene.add
       .rectangle(0, 0, 1, 1, 0x17121c, 0.68)
@@ -548,6 +613,40 @@ export class TouchControls {
         SETTINGS_LEVEL_FONT_SIZE
       )
       .setOrigin(0.5);
+    this.zoomTransitionWholeText = this.scene.add
+      .bitmapText(
+        0,
+        0,
+        'touch-settings-font',
+        '2',
+        ZOOM_INDICATOR_FONT_SIZE_CSS
+      )
+      .setOrigin(0, 0.5);
+    this.zoomTransitionDotText = this.scene.add
+      .bitmapText(
+        0,
+        0,
+        'touch-settings-font',
+        '0',
+        ZOOM_INDICATOR_FONT_SIZE_CSS * ZOOM_INDICATOR_DOT_SCALE
+      )
+      .setOrigin(0, 0.5);
+    this.zoomTransitionFractionText = this.scene.add
+      .bitmapText(
+        0,
+        0,
+        'touch-settings-font',
+        '0x',
+        ZOOM_INDICATOR_FONT_SIZE_CSS
+      )
+      .setOrigin(0, 0.5);
+    this.zoomTransitionIndicator = this.scene.add
+      .container(0, 0, [
+        this.zoomTransitionWholeText,
+        this.zoomTransitionDotText,
+        this.zoomTransitionFractionText,
+      ])
+      .setVisible(false);
 
     const menuChildren: Phaser.GameObjects.GameObject[] = [
       this.settingsPanelImage,
@@ -582,6 +681,7 @@ export class TouchControls {
     this.settingsRoot = this.scene.add
       .container(0, 0, [
         this.settingsMenu,
+        this.zoomTransitionIndicator,
         this.settingsButtonBackground,
         this.settingsButtonIcon,
       ])
@@ -643,6 +743,35 @@ export class TouchControls {
     const itemHorizontalUiScale = uiScale;
     const panelWidth = SETTINGS_PANEL_WIDTH_CSS * uiScale;
     const panelHeight = SETTINGS_PANEL_HEIGHT_CSS * uiScale;
+    const zoomFontSize =
+      ZOOM_INDICATOR_FONT_SIZE_CSS * unitScale * responsiveSettingsScale;
+    const zoomCharacterAdvance = zoomFontSize;
+    const zoomDotFontSize = zoomFontSize * ZOOM_INDICATOR_DOT_SCALE;
+    const zoomDotAdvance = zoomDotFontSize;
+    const zoomTextWidth = zoomCharacterAdvance * 3 + zoomDotAdvance;
+    const zoomTextLeft = -zoomTextWidth / 2;
+    this.zoomTransitionIndicator.setPosition(
+      buttonLocalX -
+        buttonSize / 2 -
+        ZOOM_INDICATOR_GAP_CSS * unitScale * responsiveSettingsScale -
+        zoomTextWidth / 2,
+      buttonLocalY
+    );
+    this.zoomTransitionWholeText
+      .setFontSize(zoomFontSize)
+      .setPosition(zoomTextLeft, 0);
+    this.zoomTransitionDotText
+      .setFontSize(zoomDotFontSize)
+      .setPosition(
+        zoomTextLeft + zoomCharacterAdvance,
+        zoomFontSize * 0.28
+      );
+    this.zoomTransitionFractionText
+      .setFontSize(zoomFontSize)
+      .setPosition(
+        zoomTextLeft + zoomCharacterAdvance + zoomDotAdvance,
+        0
+      );
     this.settingsBackdrop
       .setPosition(width / 2, height / 2)
       .setSize(width, height)

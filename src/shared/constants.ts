@@ -19,7 +19,7 @@ export const POWER_UP_DURATION_TICKS = 12 * TICK_RATE;
 export const TARGET_FPS = 144;
 export const MAX_FRAME_DELTA = 100;
 // Camera zoom levels (matches game.py lines 152-198)
-export const ZOOM_LEVELS = [1.0, 2.0, 3.0] as const;
+export const ZOOM_LEVELS = [0.5, 1.0, 2.0, 3.0] as const;
 export const DEFAULT_ZOOM = 2.0;
 export const ZOOM_EASING_SPEED = 0.08;
 export const PHYSICAL_TILES = new Set(['grass']);
