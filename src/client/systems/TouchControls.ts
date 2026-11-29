@@ -96,7 +96,7 @@ const SETTINGS_TITLE_TOP_OFFSET_CSS = 60;
 const SETTINGS_PANEL_SAFE_MARGIN_CSS = 24;
 const SETTINGS_TOGGLE_HIT_HEIGHT_CSS = 54;
 const SETTINGS_ITEM_MIN_GAP_CSS = 54.75;
-const SETTINGS_LEVEL_BOTTOM_MARGIN_CSS = 32;
+const SETTINGS_LEVEL_TOP_MARGIN_CSS = 32;
 const SETTINGS_HOME_X_CSS = -84;
 const SETTINGS_HOME_ICON_SIZE_CSS = 64;
 const ZOOM_INDICATOR_FONT_SIZE_CSS = 16;
@@ -835,7 +835,10 @@ export class TouchControls {
       .setPosition(0, panelHeight / 2 - 20 * uiScale)
       .setFontSize(12 * uiScale);
     this.settingsLevelLabel
-      .setPosition(0, height / 2 - SETTINGS_LEVEL_BOTTOM_MARGIN_CSS * unitScale)
+      .setPosition(
+        0,
+        -height / 2 + SETTINGS_LEVEL_TOP_MARGIN_CSS * unitScale
+      )
       .setFontSize(SETTINGS_LEVEL_FONT_SIZE * uiScale);
     const homeLocalX = SETTINGS_HOME_X_CSS * itemHorizontalUiScale;
     const homeLocalY = SETTINGS_ITEM_Y_CSS * uiScale;
