@@ -140,6 +140,30 @@ void describe('PotionSystem', () => {
     );
   });
 
+  void it('does not spawn potions when spawning is disabled', () => {
+    const tilemap = new Tilemap(32);
+    tilemap.loadFromData({
+      tiles: {
+        '3;8': { type: 'grass', variant: 0, loc: [3, 8] },
+        '4;8': { type: 'grass', variant: 0, loc: [4, 8] },
+        '5;8': { type: 'grass', variant: 0, loc: [5, 8] },
+      },
+      off_grid_tiles: [],
+    });
+
+    let randomCalls = 0;
+    const manager = new PotionSystem(() => {
+      randomCalls += 1;
+      return 0.0001;
+    });
+    manager.update(tilemap, [100, 224], undefined, false);
+
+    assert.equal(randomCalls, 0);
+    assert.equal(manager.healthPotions.length, 0);
+    assert.equal(manager.frenzyPotions.length, 0);
+    assert.equal(manager.shieldPotions.length, 0);
+  });
+
   void it('includes one extra tile on both sides of the potion spawn range', () => {
     const playerPos: readonly [number, number] = [320, 320];
     const edgeCandidates = [

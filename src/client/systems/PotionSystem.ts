@@ -613,11 +613,14 @@ export class PotionSystem {
   update(
     tilemap: Tilemap,
     playerPos?: readonly [number, number],
-    playerRect?: EntityRect
+    playerRect?: EntityRect,
+    allowSpawning = true
   ): void {
-    this.spawnHealthPotion(tilemap, playerPos, playerRect);
-    this.spawnFrenzyPotion(tilemap, playerPos, playerRect);
-    this.spawnShieldPotion(tilemap, playerPos, playerRect);
+    if (allowSpawning) {
+      this.spawnHealthPotion(tilemap, playerPos, playerRect);
+      this.spawnFrenzyPotion(tilemap, playerPos, playerRect);
+      this.spawnShieldPotion(tilemap, playerPos, playerRect);
+    }
     this.healthPotions = this.updatePotions(this.healthPotions, tilemap);
     this.frenzyPotions = this.updatePotions(this.frenzyPotions, tilemap);
     this.shieldPotions = this.updatePotions(this.shieldPotions, tilemap);

@@ -1069,7 +1069,8 @@ export class Game extends Phaser.Scene {
     this.potionSystem?.update(
       this.tilemap,
       this.playerEntity.pos,
-      this.playerEntity.rect()
+      this.playerEntity.rect(),
+      this.selectedLevelNumber !== ENDING_LEVEL.number
     );
     this.potionSystem?.collectHealthPotion(this.playerEntity);
     this.potionSystem?.collectFrenzyPotion(this.playerEntity);
