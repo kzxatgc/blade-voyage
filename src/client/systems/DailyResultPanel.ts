@@ -379,6 +379,19 @@ export class DailyResultPanel {
           }),
         });
 
+        if (response.status === 401) {
+          if (this.destroyed) {
+            return;
+          }
+          this.statusLabel.setText('LOADING LEADERBOARD');
+          await this.loadLeaderboard();
+          if (this.destroyed) {
+            return;
+          }
+          this.showBottomNotice('LOG IN TO SAVE SCORE', 'LOG IN');
+          return;
+        }
+
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
@@ -653,6 +666,18 @@ export class DailyResultPanel {
     getLeaderboardColumnTexts(this.tableHeaders).forEach((header) =>
       header.setVisible(showHeader)
     );
+    this.applyStatusLabel(message, placement, highlightedWord);
+  }
+
+  private showBottomNotice(message: string, highlightedWord?: string): void {
+    this.applyStatusLabel(message, 'bottom', highlightedWord);
+  }
+
+  private applyStatusLabel(
+    message: string,
+    placement: 'center' | 'bottom',
+    highlightedWord?: string
+  ): void {
     this.statusLabel.setCharacterTint(0, -1);
     this.statusLabel
       .setText(message)

@@ -41,6 +41,7 @@ export type DailyStatusResponse = {
   challengeDate: string;
   todayResult: DailyPlayerResult | null;
   stats: DailyPlayerStats;
+  isAnonymous?: boolean;
 };
 
 export type DailySubmitRequest = {
@@ -76,5 +77,10 @@ export type DailyLeaderboardResponse = {
 
 export type DailyErrorResponse = {
   status: 'error';
+  message: string;
+};
+
+export type DailyNotLoggedInResponse = {
+  status: 'not-logged-in';
   message: string;
 };

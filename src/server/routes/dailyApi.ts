@@ -14,6 +14,7 @@ import type {
   DailyErrorResponse,
   DailyLeaderboardEntry,
   DailyLeaderboardResponse,
+  DailyNotLoggedInResponse,
   DailyPlayerResult,
   DailyPlayerStats,
   DailyStatusResponse,
@@ -302,17 +303,21 @@ export function createDailyApi(customDeps?: DailyApiDependencies): Hono {
     }
 
     try {
-      const username = (await deps.reddit.getCurrentUsername()) ?? 'anonymous';
+      const rawUsername = await deps.reddit.getCurrentUsername();
+      const isAnonymous = !rawUsername;
+      const username = rawUsername ?? 'anonymous';
       const now = deps.getCurrentDate ? deps.getCurrentDate() : new Date();
       const challengeDate = getUtcDateString(now);
 
       const dailyResultKey = `daily:${postId}:${username}:${challengeDate}`;
       const statsKey = `daily_stats:${postId}:${username}`;
 
-      const [rawResult, rawStats] = await Promise.all([
-        deps.redis.get(dailyResultKey),
-        deps.redis.get(statsKey),
-      ]);
+      const [rawResult, rawStats] = isAnonymous
+        ? [null, null]
+        : await Promise.all([
+            deps.redis.get(dailyResultKey),
+            deps.redis.get(statsKey),
+          ]);
 
       const todayResult = parseDailyPlayerResult(rawResult);
       const stats = parseDailyPlayerStats(rawStats);
@@ -324,6 +329,7 @@ export function createDailyApi(customDeps?: DailyApiDependencies): Hono {
         challengeDate,
         todayResult,
         stats,
+        isAnonymous,
       });
     } catch (error) {
       console.error(`Daily API Status Error for post ${postId}:`, error);
@@ -394,7 +400,13 @@ export function createDailyApi(customDeps?: DailyApiDependencies): Hono {
     }
 
     try {
-      const username = (await deps.reddit.getCurrentUsername()) ?? 'anonymous';
+      const username = await deps.reddit.getCurrentUsername();
+      if (!username) {
+        return c.json<DailyNotLoggedInResponse>(
+          { status: 'not-logged-in', message: 'Log in to save your score' },
+          401
+        );
+      }
       const scoreBreakdown = calculateDailyChallengeScore({
         activePlayTimeMs: body.activePlayTimeMs,
         retries: body.retries,

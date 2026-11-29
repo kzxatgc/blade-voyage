@@ -6,6 +6,7 @@ import type { RedisLike, RedditLike } from './dailyApi.ts';
 import type {
   DailyErrorResponse,
   DailyLeaderboardResponse,
+  DailyNotLoggedInResponse,
   DailyStatusResponse,
   DailySubmitResponse,
 } from '../../shared/api.js';
@@ -93,6 +94,57 @@ void describe('Daily Challenge Server API', () => {
     const body = (await response.json()) as DailyErrorResponse;
     assert.equal(body.status, 'error');
     assert.match(body.message, /postId is required/);
+  });
+
+  void it('returns 401 from POST /submit when user is not logged in', async () => {
+    const { createDailyApi } = await import(dailyApiUrl);
+    const mockRedis = createMockRedis();
+    const mockReddit: RedditLike = {
+      getCurrentUsername: async () => null,
+    };
+
+    const api = createDailyApi({
+      redis: mockRedis,
+      reddit: mockReddit,
+      getContext: () => ({ postId: 'post_123' }),
+      getCurrentDate: () => new Date(Date.UTC(2026, 10, 28)),
+    });
+
+    const response = await api.request('/submit', {
+      method: 'POST',
+      body: JSON.stringify({ activePlayTimeMs: 30000, retries: 0 }),
+      headers: { 'Content-Type': 'application/json' },
+    });
+    assert.equal(response.status, 401);
+    const body = (await response.json()) as DailyNotLoggedInResponse;
+    assert.equal(body.status, 'not-logged-in');
+    assert.ok(body.message.length > 0);
+  });
+
+  void it('returns empty status with isAnonymous=true when user is not logged in', async () => {
+    const { createDailyApi } = await import(dailyApiUrl);
+    const mockRedis = createMockRedis();
+    const mockReddit: RedditLike = {
+      getCurrentUsername: async () => null,
+    };
+
+    const api = createDailyApi({
+      redis: mockRedis,
+      reddit: mockReddit,
+      getContext: () => ({ postId: 'post_123' }),
+      getCurrentDate: () => new Date(Date.UTC(2026, 10, 28)),
+    });
+
+    const response = await api.request('/status');
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as DailyStatusResponse;
+    assert.equal(body.type, 'daily-status');
+    assert.equal(body.isAnonymous, true);
+    assert.equal(body.todayResult, null);
+    assert.equal(body.stats.streak, 0);
+    assert.equal(body.stats.totalClears, 0);
+    // anonymous users must not have stored any redis data
+    assert.equal(mockRedis.store.size, 0);
   });
 
   void it('returns empty daily status for a new player', async () => {
