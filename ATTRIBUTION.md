@@ -413,6 +413,9 @@ This document records credits for assets used in this project.
   - `public/assets/img/map/cannon/ball/explosion/5.png`
   - `public/assets/img/map/cannon/ball/explosion/6.png`
   - `public/assets/img/ui/level-select/level-nav-arrow.png`
+  - `public/assets/img/ui/daily-button/left.png`
+  - `public/assets/img/ui/daily-button/middle.png`
+  - `public/assets/img/ui/daily-button/right.png`
 
 ## 2. PixelLab Pixel-Art UI and Effects
 
@@ -423,6 +426,7 @@ This document records credits for assets used in this project.
 - The player Frenzy sword effect uses a PixelLab-generated, transparent electricity sprite sheet supplied by the project owner.
 - The Shield HUD uses a PixelLab-generated 8×8 shield sprite sheet supplied by the project owner.
 - The player shield effect uses a PixelLab-generated 8×8 green energy-ring sprite sheet supplied by the project owner.
+- The daily leaderboard uses a PixelLab-generated bitmap-font atlas supplied by the project owner; its BMFont glyph mapping is project-authored. The atlas uses a white alpha mask so the game can tint player text dark brown.
 - **Files**:
   - `public/assets/img/ui/action-prompt-keycaps.png`
   - `public/assets/img/ui/settings/gear.png`
@@ -439,11 +443,23 @@ This document records credits for assets used in this project.
   - `public/assets/img/ui/title/next-button-pressed.png`
   - `public/assets/img/ui/level-select/level-box.png`
   - `public/assets/img/ui/level-select/level-digits.png`
+  - `public/assets/img/font/leaderboard-atlas.png`
+  - `public/assets/img/font/leaderboard-atlas.fnt`
   - `public/assets/img/ui/health/player-health.png`
   - `public/assets/img/ui/frenzy/frenzy-bolt.png`
   - `public/assets/img/ui/shield/shield-hud.png`
   - `public/assets/img/effects/shield/player-shield.png`
   - `public/assets/img/effects/frenzy/sword-frenzy.png`
+
+## Project-Created Map Data
+
+These level layouts were authored for Blade Voyage and contain project-created tile placement and object data. They use separately attributed game art and do not include assets from an external map pack.
+
+- **Files**:
+  - `public/assets/maps/-1.json`
+  - `public/assets/maps/0.json`
+  - `public/assets/maps/1.json`
+  - `public/assets/maps/daily-01.json`
 
 ## 3. Press Start 2P Font
 

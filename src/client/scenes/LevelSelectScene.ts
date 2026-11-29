@@ -47,6 +47,8 @@ const LEVEL_CARD_HOVER_DURATION_MS = 100;
 const LEVEL_CARD_POINTER_OUT_DURATION_MS = 120;
 const LEVEL_PICKER_ENTRANCE_DURATION_MS = 800;
 const SOUND_BUTTON_ENTRANCE_LEAD_MS = 500;
+const PICKER_BUTTON_ENTRANCE_DELAY_MS =
+  LEVEL_PICKER_ENTRANCE_DURATION_MS - SOUND_BUTTON_ENTRANCE_LEAD_MS;
 const SOUND_BUTTON_ENTRANCE_DURATION_MS = 600;
 const DAILY_BUTTON_LABEL = 'DAILY CHALLENGE';
 const DAILY_BUTTON_MAX_WIDTH = 432;
@@ -94,7 +96,11 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(
-    data: { skipEntrance?: boolean; openOnLevelNumber?: number } = {}
+    data: {
+      skipEntrance?: boolean;
+      openOnLevelNumber?: number;
+      openFromDailyChallenge?: boolean;
+    } = {}
   ): void {
     this.input.enabled = true;
     this.pageIndex = 0;
@@ -197,12 +203,22 @@ export class LevelSelectScene extends Phaser.Scene {
       this.dailyButtonPulseTween?.stop();
     });
     this.layoutResponsiveUI();
-    if (data.skipEntrance || openOnLevelNumber !== undefined) {
+    if (
+      data.skipEntrance ||
+      openOnLevelNumber !== undefined ||
+      data.openFromDailyChallenge
+    ) {
       this.dailyButton?.setVisible(true);
       this.soundHitTarget?.setVisible(true);
       this.soundIcon?.setVisible(true);
       this.startDailyButtonIdleAnimation();
-      if (openOnLevelNumber !== undefined) {
+      if (data.openFromDailyChallenge) {
+        const focus = this.dailyButton;
+        if (!focus) {
+          throw new Error('Missing daily challenge button for iris focus.');
+        }
+        this.irisTransition.startOpening({ x: focus.x, y: focus.y });
+      } else if (openOnLevelNumber !== undefined) {
         const focus = this.levelCardCenters.get(openOnLevelNumber);
         if (!focus) {
           throw new Error(
@@ -217,8 +233,14 @@ export class LevelSelectScene extends Phaser.Scene {
     this.input.enabled = false;
     this.dailyButton?.setVisible(false);
     this.time.delayedCall(
-      LEVEL_PICKER_ENTRANCE_DURATION_MS - SOUND_BUTTON_ENTRANCE_LEAD_MS,
+      PICKER_BUTTON_ENTRANCE_DELAY_MS,
       this.playSoundButtonEntrance,
+      [],
+      this
+    );
+    this.time.delayedCall(
+      PICKER_BUTTON_ENTRANCE_DELAY_MS,
+      this.playDailyButtonEntrance,
       [],
       this
     );
@@ -690,7 +712,6 @@ export class LevelSelectScene extends Phaser.Scene {
       alpha: 1,
       duration: LEVEL_PICKER_ENTRANCE_DURATION_MS,
       ease: 'Back.Out',
-      onComplete: () => this.playDailyButtonEntrance(),
     });
   }
 

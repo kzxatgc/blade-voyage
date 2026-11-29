@@ -146,6 +146,22 @@ export class ActionPromptHUD {
         });
       });
     }
+    void scene.game.canvas.ownerDocument.fonts
+      .load('10px "Press Start 2P"')
+      .then(() => {
+        if (this.destroyed) {
+          return;
+        }
+
+        this.layout();
+        if (this.currentOptions) {
+          this.buildRows(this.currentOptions);
+          this.positionRows();
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn('Failed to load the action prompt font.', error);
+      });
   }
 
   show(options: ActionPromptOptions): void {

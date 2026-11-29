@@ -64,6 +64,7 @@ export type DailyLeaderboardEntry = {
   name: string;
   score: number;
   streak: number;
+  isCurrentPlayer?: boolean;
 };
 
 export type DailyLeaderboardResponse = {

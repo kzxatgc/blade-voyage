@@ -14,6 +14,18 @@ const dailyApiUrl = new URL('./dailyApi.ts', import.meta.url).href;
 
 function createMockRedis(): RedisLike & { store: Map<string, string> } {
   const store = new Map<string, string>();
+  const getSortedEntries = (key: string) => {
+    const entries = store.has(key)
+      ? JSON.parse(store.get(key) ?? '[]') as {
+          member: string;
+          score: number;
+        }[]
+      : [];
+    return entries.sort(
+      (left, right) =>
+        left.score - right.score || left.member.localeCompare(right.member)
+    );
+  };
   return {
     store,
     get: async (key: string) => store.get(key) ?? null,
@@ -45,17 +57,15 @@ function createMockRedis(): RedisLike & { store: Map<string, string> } {
       );
       return added;
     },
-    zRange: async (key, start, stop, options) => {
-      const entries = store.has(key)
-        ? JSON.parse(store.get(key) ?? '[]') as {
-            member: string;
-            score: number;
-          }[]
-        : [];
-      const sortedEntries = entries.sort(
-        (left, right) =>
-          left.score - right.score || left.member.localeCompare(right.member)
+    zCard: async (key) => getSortedEntries(key).length,
+    zRank: async (key, member) => {
+      const index = getSortedEntries(key).findIndex(
+        (entry) => entry.member === member
       );
+      return index < 0 ? undefined : index;
+    },
+    zRange: async (key, start, stop, options) => {
+      const sortedEntries = getSortedEntries(key);
       if (options.reverse) {
         sortedEntries.reverse();
       }
@@ -111,7 +121,7 @@ void describe('Daily Challenge Server API', () => {
     assert.equal(body.stats.totalClears, 0);
   });
 
-  void it('ranks the daily leaderboard by score, then streak', async () => {
+  void it('returns the top seven ranked by score, then streak', async () => {
     const { createDailyApi } = await import(dailyApiUrl);
     const mockRedis = createMockRedis();
     const leaderboardKey = 'daily_leaderboard_v2:post_123:2026-11-28';
@@ -141,6 +151,10 @@ void describe('Daily Challenge Server API', () => {
       {
         member: 'outside_top_five',
         score: 80000 * streakFactor + 20,
+      },
+      {
+        member: 'seventh',
+        score: 79000 * streakFactor + 1,
       }
     );
 
@@ -165,7 +179,213 @@ void describe('Daily Challenge Server API', () => {
       { rank: 3, name: 'higher_streak', score: 90000, streak: 8 },
       { rank: 4, name: 'lower_streak', score: 90000, streak: 2 },
       { rank: 5, name: 'fifth', score: 85000, streak: 4 },
+      { rank: 6, name: 'outside_top_five', score: 80000, streak: 20 },
+      { rank: 7, name: 'seventh', score: 79000, streak: 1 },
     ]);
+  });
+
+  void it('returns ranks around the current player after the top three', async () => {
+    const { createDailyApi } = await import(dailyApiUrl);
+    const mockRedis = createMockRedis();
+    const leaderboardKey = 'daily_leaderboard_v2:post_123:2026-11-28';
+    const streakFactor = 90_000_000_000;
+    const members = Array.from({ length: 72 }, (_, index) => {
+      const rank = index + 1;
+      return {
+        member: rank === 71 ? 'captain_jack' : `player_${rank}`,
+        score: (100_000 - rank) * streakFactor,
+      };
+    });
+    await mockRedis.zAdd(leaderboardKey, ...members);
+
+    const api = createDailyApi({
+      redis: mockRedis,
+      reddit: { getCurrentUsername: async () => 'captain_jack' },
+      getContext: () => ({ postId: 'post_123' }),
+      getCurrentDate: () => new Date(Date.UTC(2026, 10, 28)),
+    });
+
+    const response = await api.request('/leaderboard');
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.entries, [
+      { rank: 1, name: 'player_1', score: 99_999, streak: 0 },
+      { rank: 2, name: 'player_2', score: 99_998, streak: 0 },
+      { rank: 3, name: 'player_3', score: 99_997, streak: 0 },
+      { rank: 70, name: 'player_70', score: 99_930, streak: 0 },
+      {
+        rank: 71,
+        name: 'captain_jack',
+        score: 99_929,
+        streak: 0,
+        isCurrentPlayer: true,
+      },
+      { rank: 72, name: 'player_72', score: 99_928, streak: 0 },
+    ]);
+  });
+
+  void it('shows a player at rank four without an unnecessary gap', async () => {
+    const { createDailyApi } = await import(dailyApiUrl);
+    const mockRedis = createMockRedis();
+    const leaderboardKey = 'daily_leaderboard_v2:post_123:2026-11-28';
+    const streakFactor = 90_000_000_000;
+    await mockRedis.zAdd(
+      leaderboardKey,
+      ...Array.from({ length: 4 }, (_, index) => {
+        const rank = index + 1;
+        return {
+          member: rank === 4 ? 'captain_jack' : `player_${rank}`,
+          score: (100_000 - rank) * streakFactor,
+        };
+      })
+    );
+
+    const api = createDailyApi({
+      redis: mockRedis,
+      reddit: { getCurrentUsername: async () => 'captain_jack' },
+      getContext: () => ({ postId: 'post_123' }),
+      getCurrentDate: () => new Date(Date.UTC(2026, 10, 28)),
+    });
+
+    const response = await api.request('/leaderboard');
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(
+      body.entries.map((entry: { rank: number }) => entry.rank),
+      [1, 2, 3, 4]
+    );
+  });
+
+  void it('shows the top seven when the current player is ranked third', async () => {
+    const { createDailyApi } = await import(dailyApiUrl);
+    const mockRedis = createMockRedis();
+    const leaderboardKey = 'daily_leaderboard_v2:post_123:2026-11-28';
+    const streakFactor = 90_000_000_000;
+    await mockRedis.zAdd(
+      leaderboardKey,
+      ...Array.from({ length: 7 }, (_, index) => {
+        const rank = index + 1;
+        return {
+          member: rank === 3 ? 'captain_jack' : `player_${rank}`,
+          score: (100_000 - rank) * streakFactor,
+        };
+      })
+    );
+
+    const api = createDailyApi({
+      redis: mockRedis,
+      reddit: { getCurrentUsername: async () => 'captain_jack' },
+      getContext: () => ({ postId: 'post_123' }),
+      getCurrentDate: () => new Date(Date.UTC(2026, 10, 28)),
+    });
+
+    const response = await api.request('/leaderboard');
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(
+      body.entries.map((entry: { rank: number }) => entry.rank),
+      [1, 2, 3, 4, 5, 6, 7]
+    );
+    assert.equal(body.entries[2].isCurrentPlayer, true);
+  });
+
+  void it('shows the top five, rank-six player, and rank seven', async () => {
+    const { createDailyApi } = await import(dailyApiUrl);
+    const mockRedis = createMockRedis();
+    const leaderboardKey = 'daily_leaderboard_v2:post_123:2026-11-28';
+    const streakFactor = 90_000_000_000;
+    await mockRedis.zAdd(
+      leaderboardKey,
+      ...Array.from({ length: 7 }, (_, index) => {
+        const rank = index + 1;
+        return {
+          member: rank === 6 ? 'captain_jack' : `player_${rank}`,
+          score: (100_000 - rank) * streakFactor,
+        };
+      })
+    );
+
+    const api = createDailyApi({
+      redis: mockRedis,
+      reddit: { getCurrentUsername: async () => 'captain_jack' },
+      getContext: () => ({ postId: 'post_123' }),
+      getCurrentDate: () => new Date(Date.UTC(2026, 10, 28)),
+    });
+
+    const response = await api.request('/leaderboard');
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(
+      body.entries.map((entry: { rank: number }) => entry.rank),
+      [1, 2, 3, 4, 5, 6, 7]
+    );
+    assert.equal(body.entries[5].isCurrentPlayer, true);
+  });
+
+  void it('includes rank six below a player at rank five', async () => {
+    const { createDailyApi } = await import(dailyApiUrl);
+    const mockRedis = createMockRedis();
+    const leaderboardKey = 'daily_leaderboard_v2:post_123:2026-11-28';
+    const streakFactor = 90_000_000_000;
+    await mockRedis.zAdd(
+      leaderboardKey,
+      ...Array.from({ length: 6 }, (_, index) => {
+        const rank = index + 1;
+        return {
+          member: rank === 5 ? 'captain_jack' : `player_${rank}`,
+          score: (100_000 - rank) * streakFactor,
+        };
+      })
+    );
+
+    const api = createDailyApi({
+      redis: mockRedis,
+      reddit: { getCurrentUsername: async () => 'captain_jack' },
+      getContext: () => ({ postId: 'post_123' }),
+      getCurrentDate: () => new Date(Date.UTC(2026, 10, 28)),
+    });
+
+    const response = await api.request('/leaderboard');
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(
+      body.entries.map((entry: { rank: number }) => entry.rank),
+      [1, 2, 3, 4, 5, 6]
+    );
+    assert.equal(body.entries[4].isCurrentPlayer, true);
+  });
+
+  void it('shows top three, rank six, player rank seven, and rank eight', async () => {
+    const { createDailyApi } = await import(dailyApiUrl);
+    const mockRedis = createMockRedis();
+    const leaderboardKey = 'daily_leaderboard_v2:post_123:2026-11-28';
+    const streakFactor = 90_000_000_000;
+    await mockRedis.zAdd(
+      leaderboardKey,
+      ...Array.from({ length: 8 }, (_, index) => {
+        const rank = index + 1;
+        return {
+          member: rank === 7 ? 'captain_jack' : `player_${rank}`,
+          score: (100_000 - rank) * streakFactor,
+        };
+      })
+    );
+
+    const api = createDailyApi({
+      redis: mockRedis,
+      reddit: { getCurrentUsername: async () => 'captain_jack' },
+      getContext: () => ({ postId: 'post_123' }),
+      getCurrentDate: () => new Date(Date.UTC(2026, 10, 28)),
+    });
+
+    const response = await api.request('/leaderboard');
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(
+      body.entries.map((entry: { rank: number }) => entry.rank),
+      [1, 2, 3, 6, 7, 8]
+    );
+    assert.equal(body.entries[4].isCurrentPlayer, true);
   });
 
   void it('rejects malformed or invalid submission metrics', async () => {
@@ -276,7 +496,13 @@ void describe('Daily Challenge Server API', () => {
     const leaderboard = (await leaderboardResponse.json()) as
       DailyLeaderboardResponse;
     assert.deepEqual(leaderboard.entries, [
-      { rank: 1, name: 'sailor_bob', score: 67272, streak: 1 },
+      {
+        rank: 1,
+        name: 'sailor_bob',
+        score: 67272,
+        streak: 1,
+        isCurrentPlayer: true,
+      },
     ]);
 
   });
@@ -330,7 +556,13 @@ void describe('Daily Challenge Server API', () => {
     const leaderboard = (await leaderboardResponse.json()) as
       DailyLeaderboardResponse;
     assert.deepEqual(leaderboard.entries, [
-      { rank: 1, name: 'sailor_bob', score: 84090, streak: 1 },
+      {
+        rank: 1,
+        name: 'sailor_bob',
+        score: 84090,
+        streak: 1,
+        isCurrentPlayer: true,
+      },
     ]);
   });
 
@@ -425,6 +657,12 @@ void describe('Daily Challenge Server API', () => {
         throw new Error('Redis connection timed out');
       },
       zAdd: async () => {
+        throw new Error('Redis connection timed out');
+      },
+      zCard: async () => {
+        throw new Error('Redis connection timed out');
+      },
+      zRank: async () => {
         throw new Error('Redis connection timed out');
       },
       zRange: async () => {

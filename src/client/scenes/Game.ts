@@ -138,7 +138,13 @@ const WATER_REFLECTION_SCALE = 3;
 const WATER_REFLECTION_MAX_WIDTH_RATIO = 0.4;
 const PLAYER_MOVE_SPEED = 2.0;
 const PLAYER_HIT_SHAKE_DURATION_MS = 100;
-const PLAYER_HIT_SHAKE_INTENSITY = 0.0075;
+const PLAYER_HIT_SHAKE_INTENSITY = 0.008;
+const ENEMY_HIT_SHAKE_DURATION_MS = 100;
+const ENEMY_HIT_SHAKE_INTENSITY = 0.0015;
+const CANNON_HIT_SHAKE_DURATION_MS = 100;
+const CANNON_HIT_SHAKE_INTENSITY = 0.003;
+const CANNON_DESTROY_SHAKE_DURATION_MS = 120;
+const CANNON_DESTROY_SHAKE_INTENSITY = 0.004;
 const BUFF_INDICATOR_SHIFT_DURATION_MS = 180;
 const ATTACK_COOLDOWN_INDICATOR_SQUARES = 4;
 const ATTACK_COOLDOWN_INDICATOR_SIZE = 2;
@@ -213,6 +219,7 @@ export class Game extends Phaser.Scene {
   }[] = [];
   private selectedLevelNumber = 1;
   private isDailyChallenge = false;
+  private showDailyLeaderboardPreview = false;
   private dailyResultPanel: DailyResultPanel | undefined;
   private dailyRunMetrics: DailyChallengeRunMetrics = {
     activePlayTimeMs: 0,
@@ -499,6 +506,7 @@ export class Game extends Phaser.Scene {
     this.settingsPaused = false;
     this.tickAccumulator = 0;
     this.isDailyChallenge = false;
+    this.showDailyLeaderboardPreview = false;
     this.dailyRunMetrics = { activePlayTimeMs: 0, retries: 0 };
     this.openIrisOnStart =
       typeof data === 'object' &&
@@ -513,6 +521,9 @@ export class Game extends Phaser.Scene {
     ) {
       this.selectedLevelNumber = 1;
       this.isDailyChallenge = true;
+      this.showDailyLeaderboardPreview =
+        'dailyLeaderboardPreview' in data &&
+        data.dailyLeaderboardPreview === true;
       if ('dailyRunMetrics' in data) {
         if (!isDailyChallengeRunMetrics(data.dailyRunMetrics)) {
           throw new Error('Daily challenge run metrics are invalid.');
@@ -971,6 +982,10 @@ export class Game extends Phaser.Scene {
     }
 
     this.irisTransition = new IrisTransition(this);
+    if (this.showDailyLeaderboardPreview) {
+      this.showDailyCompletionPanel(undefined);
+      return;
+    }
     if (this.openIrisOnStart) {
       this.irisTransition.startOpening(this.getPlayerScreenFocus());
     }
@@ -1108,6 +1123,10 @@ export class Game extends Phaser.Scene {
           if (intersects) {
             this.playerEntity.attackHandler.hitEntities.add(enemy);
             enemy.takeDamage(damage);
+            this.cameras.main.shake(
+              ENEMY_HIT_SHAKE_DURATION_MS,
+              ENEMY_HIT_SHAKE_INTENSITY
+            );
             // Cancel any in-progress attack (clears effect particle)
             enemy.clearAttack();
             const knockDir = this.playerEntity.flip ? -1 : 1;
@@ -1167,8 +1186,12 @@ export class Game extends Phaser.Scene {
             }
           }
           this.cameras.main.shake(
-            destroyed ? 120 : 100,
-            destroyed ? 0.004 : 0.003
+            destroyed
+              ? CANNON_DESTROY_SHAKE_DURATION_MS
+              : CANNON_HIT_SHAKE_DURATION_MS,
+            destroyed
+              ? CANNON_DESTROY_SHAKE_INTENSITY
+              : CANNON_HIT_SHAKE_INTENSITY
           );
         }
       }
@@ -1177,6 +1200,10 @@ export class Game extends Phaser.Scene {
     // Thrown sword hit results
     for (const result of swordHits) {
       if (result.type === 'hit') {
+        this.cameras.main.shake(
+          ENEMY_HIT_SHAKE_DURATION_MS,
+          ENEMY_HIT_SHAKE_INTENSITY
+        );
         const knockDir =
           result.sword.velocity[0] < 0 ||
           (result.sword.velocity[0] === 0 && result.sword.flip)
@@ -1888,7 +1915,7 @@ export class Game extends Phaser.Scene {
       }
 
       if (this.isDailyChallenge) {
-        this.showDailyCompletionPanel();
+        this.showDailyCompletionPanel(this.dailyRunMetrics);
         return;
       }
 
@@ -1906,16 +1933,25 @@ export class Game extends Phaser.Scene {
     });
   }
 
-  private showDailyCompletionPanel(): void {
+  private showDailyCompletionPanel(
+    metrics: DailyChallengeRunMetrics | undefined
+  ): void {
     if (!this.isDailyChallenge || this.dailyResultPanel) {
       return;
     }
 
     this.touchControls?.setModalBlocked(true);
-    this.dailyResultPanel = new DailyResultPanel(this, this.dailyRunMetrics, {
-      onHome: () => this.returnToLevelPicker(this.getPlayerScreenFocus()),
-      playUiClick: () => this.sound.play('settings-click', { volume: 0.45 }),
-    });
+    this.dailyResultPanel = new DailyResultPanel(
+      this,
+      metrics,
+      {
+        onHome: (focus) => this.returnToLevelPicker(focus),
+        playUiClick: () => this.sound.play('settings-click', { volume: 0.45 }),
+      },
+      this.showDailyLeaderboardPreview
+        ? DEBUG_CONFIG.dailyLeaderboardPreviewCase
+        : undefined
+    );
   }
 
   private checkForDeathTransition(): void {
@@ -2016,6 +2052,7 @@ export class Game extends Phaser.Scene {
       this.scene.start('LevelSelectScene', {
         skipEntrance: true,
         openOnLevelNumber: focusLevel.number,
+        openFromDailyChallenge: true,
       });
     });
   }

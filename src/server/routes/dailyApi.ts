@@ -24,7 +24,9 @@ const MAX_DAILY_CHALLENGE_SCORE = 100_000;
 const LEADERBOARD_STREAK_FACTOR = 90_000_000_000;
 const LEADERBOARD_STREAK_LIMIT = LEADERBOARD_STREAK_FACTOR - 1;
 const LEADERBOARD_KEY_PREFIX = 'daily_leaderboard_v2';
-const LEADERBOARD_ENTRY_LIMIT = 5;
+const LEADERBOARD_TOP_THREE_LIMIT = 3;
+const LEADERBOARD_TOP_SEVEN_LIMIT = 7;
+const LEADERBOARD_GAP_START_RANK = 7;
 
 export type RedisLike = {
   get: (key: string) => Promise<string | null | undefined>;
@@ -33,6 +35,8 @@ export type RedisLike = {
     key: string,
     ...members: { member: string; score: number }[]
   ) => Promise<unknown>;
+  zCard: (key: string) => Promise<number>;
+  zRank: (key: string, member: string) => Promise<number | undefined>;
   zRange: (
     key: string,
     start: number,
@@ -151,7 +155,8 @@ function encodeLeaderboardScore(score: number, streak: number): number {
 function parseDailyLeaderboardEntry(
   name: string,
   compositeScore: number,
-  rank: number
+  rank: number,
+  isCurrentPlayer = false
 ): DailyLeaderboardEntry | null {
   if (!Number.isSafeInteger(compositeScore) || compositeScore < 0) {
     return null;
@@ -166,7 +171,13 @@ function parseDailyLeaderboardEntry(
     return null;
   }
 
-  return { rank, name, score, streak };
+  return {
+    rank,
+    name,
+    score,
+    streak,
+    ...(isCurrentPlayer ? { isCurrentPlayer: true } : {}),
+  };
 }
 
 export function createDailyApi(customDeps?: DailyApiDependencies): Hono {
@@ -196,17 +207,67 @@ export function createDailyApi(customDeps?: DailyApiDependencies): Hono {
       const challengeDate = getUtcDateString(now);
       const leaderboardKey =
         `${LEADERBOARD_KEY_PREFIX}:${postId}:${challengeDate}`;
-      const rankedMembers = await deps.redis.zRange(
-        leaderboardKey,
-        0,
-        LEADERBOARD_ENTRY_LIMIT - 1,
-        { by: 'rank', reverse: true }
-      );
+      const username = await deps.reddit.getCurrentUsername();
+      const [topSevenMembers, leaderboardSize, ascendingPlayerRank] =
+        await Promise.all([
+          deps.redis.zRange(
+            leaderboardKey,
+            0,
+            LEADERBOARD_TOP_SEVEN_LIMIT - 1,
+            { by: 'rank', reverse: true }
+          ),
+          deps.redis.zCard(leaderboardKey),
+          username
+            ? deps.redis.zRank(leaderboardKey, username)
+            : Promise.resolve(undefined),
+        ]);
+      const playerRank =
+        ascendingPlayerRank === undefined
+          ? undefined
+          : leaderboardSize - ascendingPlayerRank;
+      const hasGap =
+        playerRank !== undefined &&
+        playerRank >= LEADERBOARD_GAP_START_RANK;
+      const rankedMembers = hasGap
+        ? topSevenMembers.slice(0, LEADERBOARD_TOP_THREE_LIMIT)
+        : topSevenMembers;
+      let contextStart: number | undefined;
+      let contextStop: number | undefined;
+      if (hasGap && playerRank !== undefined) {
+        contextStart = playerRank - 2;
+        contextStop = playerRank;
+      }
+      const contextualMembers =
+        contextStart !== undefined && contextStop !== undefined
+          ? await deps.redis.zRange(
+              leaderboardKey,
+              contextStart,
+              contextStop,
+              { by: 'rank', reverse: true }
+            )
+          : [];
       const entries: DailyLeaderboardEntry[] = rankedMembers.flatMap(
         ({ member, score }, index) => {
-          const entry = parseDailyLeaderboardEntry(member, score, index + 1);
+          const entry = parseDailyLeaderboardEntry(
+            member,
+            score,
+            index + 1,
+            member === username
+          );
           return entry ? [entry] : [];
         }
+      );
+      entries.push(
+        ...contextualMembers.flatMap(({ member, score }, index) => {
+          const rank = (contextStart ?? 0) + index + 1;
+          const entry = parseDailyLeaderboardEntry(
+            member,
+            score,
+            rank,
+            member === username
+          );
+          return entry ? [entry] : [];
+        })
       );
 
       return c.json<DailyLeaderboardResponse>({

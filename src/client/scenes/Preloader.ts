@@ -195,6 +195,11 @@ export class Preloader extends Scene {
       'img/font/font.png',
       'img/font/font.fnt'
     );
+    this.load.bitmapFont(
+      'daily-leaderboard-font',
+      'img/font/leaderboard-atlas.png',
+      'img/font/leaderboard-atlas.fnt'
+    );
 
     this.load.image('background/big_cloud', 'img/background/big_cloud.png');
     this.load.image('background/water', 'img/background/water/base.png');
@@ -404,6 +409,13 @@ export class Preloader extends Scene {
 
   create() {
     this.stopLoadingRunnerAnimation();
+    if (DEBUG_CONFIG.enabled && DEBUG_CONFIG.startAtDailyLeaderboard) {
+      this.scene.start('Game', {
+        dailyChallenge: true,
+        dailyLeaderboardPreview: true,
+      });
+      return;
+    }
     if (
       DEBUG_CONFIG.enabled &&
       (!DEBUG_CONFIG.startAtLevelPicker ||
