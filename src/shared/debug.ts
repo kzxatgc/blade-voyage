@@ -8,11 +8,11 @@ export type DailyLeaderboardPreviewCase =
   | 2
   | 3
   | 4
+  | 5
   | 6
   | 7
   | 8
-  | 9
-  | 10;
+  | 9;
 
 export interface DebugConfig {
   /** Master toggle for all debug overlays */
@@ -23,8 +23,8 @@ export interface DebugConfig {
   startAtDailyLeaderboard: boolean;
   /**
    * Preview cases: 0 live API, 1 top ranks, 2 rank gap, 3 player context,
-   * 4 long names, 6 failed, 7 offline, 8 four-digit ranks,
-   * 9 compact ranks, 10 current player at rank six.
+   * 4 long names, 5 failed, 6 offline, 7 four-digit ranks,
+   * 8 compact ranks, 9 current player at rank six.
    */
   dailyLeaderboardPreviewCase: DailyLeaderboardPreviewCase;
   /** Skip the title and level picker and start the 0.json map directly */
@@ -58,7 +58,7 @@ export const DEBUG_CONFIG: DebugConfig = {
   playerInfiniteHealth: false,
   startAtLevelPicker: true,
   startAtDailyLeaderboard: true,
-  dailyLeaderboardPreviewCase: 10,
+  dailyLeaderboardPreviewCase: 4,
   startDirectlyAtMap0: false,
   boostPotionSpawnRates: true,
   showPotionSpawnRange: false,

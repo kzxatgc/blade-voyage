@@ -31,6 +31,12 @@ const LEADERBOARD_ROW_FONT_SIZE_CSS = 22;
 const LEADERBOARD_STATUS_FONT_SIZE_CSS = 20;
 const LEADERBOARD_FAILURE_FONT_SIZE_CSS = 32;
 const LEADERBOARD_TEXT_MARGIN_CSS = 52;
+const LEADERBOARD_NAME_TOOLTIP_FONT_SIZE_CSS = 16;
+const LEADERBOARD_NAME_TOOLTIP_PADDING_X_CSS = 12;
+const LEADERBOARD_NAME_TOOLTIP_PADDING_Y_CSS = 8;
+const LEADERBOARD_NAME_TOOLTIP_GAP_CSS = 4;
+const LEADERBOARD_NAME_TOOLTIP_BACKGROUND_COLOR = 0xf0d29a;
+const LEADERBOARD_NAME_TOOLTIP_TEXT_COLOR = 0x17121c;
 const LEADERBOARD_COLUMN_CHARACTER_COUNT = 32;
 const LEADERBOARD_COLUMN_ANCHOR_OFFSETS = {
   rank: 4,
@@ -62,6 +68,7 @@ type LeaderboardColumnTexts = {
 };
 
 type OverflowingNameRow = {
+  fullName: string;
   index: number;
   isCurrentPlayer: boolean;
 };
@@ -133,9 +140,12 @@ export class DailyResultPanel {
   private readonly statusLabel: Phaser.GameObjects.BitmapText;
   private readonly ellipsisGraphics: Phaser.GameObjects.Graphics;
   private readonly homeButton: Phaser.GameObjects.Image;
+  private readonly fullNameTooltipBackground: Phaser.GameObjects.Rectangle;
+  private readonly fullNameTooltipText: Phaser.GameObjects.BitmapText;
   private readonly canvas: HTMLCanvasElement;
   private uiScale = 1;
   private contentVerticalOffset = 0;
+  private fullNameTooltip: OverflowingNameRow | undefined;
   private homeSize = 0;
   private homeFocus: IrisFocus = { x: 0, y: 0 };
   private pressedPointerId: number | undefined;
@@ -167,14 +177,27 @@ export class DailyResultPanel {
     }
 
     const point = this.getCanvasPoint(event);
-    if (!point || !this.isHomeButtonPoint(point)) {
+    if (!point) {
       return;
     }
 
-    event.preventDefault();
-    this.pressedPointerId = event.pointerId;
-    this.canvas.setPointerCapture(event.pointerId);
-    this.pressHome();
+    if (this.isHomeButtonPoint(point)) {
+      this.hideFullNameTooltip();
+      event.preventDefault();
+      this.pressedPointerId = event.pointerId;
+      this.canvas.setPointerCapture(event.pointerId);
+      this.pressHome();
+      return;
+    }
+
+    const truncatedNameRow = this.getTruncatedNameAtPoint(point);
+    if (truncatedNameRow) {
+      event.preventDefault();
+      this.fullNameTooltip = truncatedNameRow;
+      this.layout();
+    } else {
+      this.hideFullNameTooltip();
+    }
   };
 
   private readonly handlePointerUp = (
@@ -259,6 +282,30 @@ export class DailyResultPanel {
       .setVisible(BACKEND_CONFIG.ENABLE_REDIS_PERSISTENCE);
     this.ellipsisGraphics = scene.add.graphics().setVisible(false);
     this.homeButton = scene.add.image(0, 0, 'touch-settings-home');
+    this.fullNameTooltipBackground = scene.add
+      .rectangle(
+        0,
+        0,
+        1,
+        1,
+        LEADERBOARD_NAME_TOOLTIP_BACKGROUND_COLOR,
+        0.82
+      )
+      .setOrigin(0.5)
+      .setStrokeStyle(4, LEADERBOARD_NAME_TOOLTIP_TEXT_COLOR, 1)
+      .setVisible(false);
+    this.fullNameTooltipText = scene.add
+      .bitmapText(
+        0,
+        0,
+        LEADERBOARD_FONT_KEY,
+        '',
+        LEADERBOARD_NAME_TOOLTIP_FONT_SIZE_CSS
+      )
+      .setOrigin(0.5)
+      .setScale(LEADERBOARD_TEXT_SCALE_X, 1)
+      .setTint(LEADERBOARD_NAME_TOOLTIP_TEXT_COLOR)
+      .setVisible(false);
     this.canvas = scene.game.canvas;
 
     this.root = scene.add
@@ -270,6 +317,8 @@ export class DailyResultPanel {
         this.ellipsisGraphics,
         this.statusLabel,
         this.homeButton,
+        this.fullNameTooltipBackground,
+        this.fullNameTooltipText,
       ])
       .setScrollFactor(0)
       .setDepth(RENDER_DEPTH.HUD_RESULT);
@@ -442,7 +491,7 @@ export class DailyResultPanel {
           { rank: 6, name: 'shortname', score: 820, streak: 4 },
         ]);
         return;
-      case 6:
+      case 5:
         this.showMessage(
           'LEADERBOARD FAILED',
           'center',
@@ -450,10 +499,10 @@ export class DailyResultPanel {
           'FAILED'
         );
         return;
-      case 7:
+      case 6:
         this.showMessage('LEADERBOARD OFFLINE', 'center', true, 'OFFLINE');
         return;
-      case 8:
+      case 7:
         this.showLeaderboardEntries([
           {
             rank: 1,
@@ -476,7 +525,7 @@ export class DailyResultPanel {
           { rank: 9999, name: 'sixthmate', score: 999994, streak: 994 },
         ]);
         return;
-      case 9:
+      case 8:
         this.showLeaderboardEntries([
           { rank: 1, name: 'captain', score: 1450, streak: 12 },
           { rank: 2, name: 'voyager', score: 1320, streak: 8 },
@@ -502,7 +551,7 @@ export class DailyResultPanel {
           },
         ]);
         return;
-      case 10:
+      case 9:
         this.showLeaderboardEntries([
           { rank: 1, name: 'captain', score: 1450, streak: 12 },
           { rank: 2, name: 'voyager', score: 1320, streak: 8 },
@@ -525,6 +574,7 @@ export class DailyResultPanel {
   }
 
   private showLeaderboardEntries(entries: DailyLeaderboardEntry[]): void {
+    this.hideFullNameTooltip();
     getLeaderboardColumnTexts(this.tableHeaders).forEach((header) =>
       header.setVisible(true)
     );
@@ -563,6 +613,7 @@ export class DailyResultPanel {
         : normalizedName;
       if (hasOverflowingName) {
         this.overflowingNameRows.push({
+          fullName: displayRow.entry.name,
           index,
           isCurrentPlayer: displayRow.entry.isCurrentPlayer === true,
         });
@@ -590,6 +641,7 @@ export class DailyResultPanel {
     showHeader = true,
     highlightedWord?: 'FAILED' | 'OFFLINE'
   ): void {
+    this.hideFullNameTooltip();
     this.leaderboardRows.forEach((row) => {
       getLeaderboardColumnTexts(row).forEach((column) =>
         column.setVisible(false)
@@ -735,6 +787,86 @@ export class DailyResultPanel {
       .setFontSize(fontSize);
   }
 
+  private positionFullNameTooltip(
+    panelWidth: number,
+    panelHeight: number
+  ): void {
+    const tooltip = this.fullNameTooltip;
+    if (!tooltip) {
+      this.fullNameTooltipBackground.setVisible(false);
+      this.fullNameTooltipText.setVisible(false);
+      return;
+    }
+
+    const horizontalPadding =
+      LEADERBOARD_NAME_TOOLTIP_PADDING_X_CSS * this.uiScale;
+    const verticalPadding =
+      LEADERBOARD_NAME_TOOLTIP_PADDING_Y_CSS * this.uiScale;
+    const maximumWidth =
+      panelWidth - PANEL_MARGIN_CSS * 2 * this.uiScale;
+    const maximumTextWidth = maximumWidth - horizontalPadding * 2;
+    const initialFontSize =
+      LEADERBOARD_NAME_TOOLTIP_FONT_SIZE_CSS * this.uiScale;
+    this.fullNameTooltipText
+      .setText(tooltip.fullName)
+      .setFontSize(initialFontSize)
+      .setScale(LEADERBOARD_TEXT_SCALE_X, 1)
+      .setTint(LEADERBOARD_NAME_TOOLTIP_TEXT_COLOR)
+      .setVisible(true);
+
+    const initialTextWidth =
+      this.fullNameTooltipText.getTextBounds().global.width;
+    if (initialTextWidth > maximumTextWidth) {
+      this.fullNameTooltipText.setFontSize(
+        Math.max(1, initialFontSize * (maximumTextWidth / initialTextWidth))
+      );
+    }
+    const textBounds = this.fullNameTooltipText.getTextBounds().global;
+    const tooltipWidth = Math.min(
+      maximumWidth,
+      textBounds.width + horizontalPadding * 2
+    );
+    const tooltipHeight = textBounds.height + verticalPadding * 2;
+    const characterAdvance =
+      LEADERBOARD_ROW_FONT_SIZE_CSS *
+      (LEADERBOARD_FONT_ADVANCE / LEADERBOARD_FONT_BASE_SIZE) *
+      LEADERBOARD_TEXT_SCALE_X *
+      this.uiScale;
+    const nameStartX =
+      (-LEADERBOARD_COLUMN_WIDTH_CSS / 2) * this.uiScale +
+      LEADERBOARD_COLUMN_ANCHOR_OFFSETS.name * characterAdvance;
+    const nameColumnWidth = 10 * characterAdvance;
+    const minX =
+      -panelWidth / 2 +
+      PANEL_MARGIN_CSS * this.uiScale +
+      tooltipWidth / 2;
+    const maxX =
+      panelWidth / 2 -
+      PANEL_MARGIN_CSS * this.uiScale -
+      tooltipWidth / 2;
+    const preferredX = nameStartX + nameColumnWidth / 2;
+    const x = Math.max(minX, Math.min(maxX, preferredX));
+    const rowY =
+      (-80.5 + tooltip.index * 36.75) * this.uiScale +
+      this.contentVerticalOffset;
+    const preferredY =
+      rowY -
+      (18.375 * this.uiScale +
+        tooltipHeight / 2 +
+        LEADERBOARD_NAME_TOOLTIP_GAP_CSS * this.uiScale);
+    const minY =
+      -panelHeight / 2 +
+      PANEL_MARGIN_CSS * this.uiScale +
+      tooltipHeight / 2;
+    const y = Math.max(minY, preferredY);
+
+    this.fullNameTooltipBackground
+      .setPosition(x, y)
+      .setSize(tooltipWidth, tooltipHeight)
+      .setVisible(true);
+    this.fullNameTooltipText.setPosition(x, y);
+  }
+
   private readonly layout = (): void => {
     if (this.destroyed) {
       return;
@@ -823,6 +955,7 @@ export class DailyResultPanel {
     this.homeButton
       .setPosition(0, homeLocalY)
       .setDisplaySize(homeSize, homeSize);
+    this.positionFullNameTooltip(panelWidth, panelHeight);
   };
 
   private getCanvasPoint(event: PointerEvent): IrisFocus | undefined {
@@ -843,6 +976,37 @@ export class DailyResultPanel {
       Math.abs(point.x - this.homeFocus.x) <= halfSize &&
       Math.abs(point.y - this.homeFocus.y) <= halfSize
     );
+  }
+
+  private getTruncatedNameAtPoint(
+    point: IrisFocus
+  ): OverflowingNameRow | undefined {
+    const characterAdvance =
+      LEADERBOARD_ROW_FONT_SIZE_CSS *
+      (LEADERBOARD_FONT_ADVANCE / LEADERBOARD_FONT_BASE_SIZE) *
+      LEADERBOARD_TEXT_SCALE_X *
+      this.uiScale;
+    const nameStartX =
+      (-LEADERBOARD_COLUMN_WIDTH_CSS / 2) * this.uiScale +
+      LEADERBOARD_COLUMN_ANCHOR_OFFSETS.name * characterAdvance;
+    const nameEndX = nameStartX + 10 * characterAdvance;
+    const localX = point.x - this.scene.scale.width / 2;
+    const localY = point.y - this.scene.scale.height / 2;
+    return this.overflowingNameRows.find(({ index }) => {
+      const rowY =
+        (-80.5 + index * 36.75) * this.uiScale + this.contentVerticalOffset;
+      return (
+        localX >= nameStartX &&
+        localX <= nameEndX &&
+        Math.abs(localY - rowY) <= (36.75 * this.uiScale) / 2
+      );
+    });
+  }
+
+  private hideFullNameTooltip(): void {
+    this.fullNameTooltip = undefined;
+    this.fullNameTooltipBackground.setVisible(false);
+    this.fullNameTooltipText.setVisible(false);
   }
 
   private readonly activateHome = (): void => {
