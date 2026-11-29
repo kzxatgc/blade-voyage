@@ -16,6 +16,9 @@ import { shouldShowTouchControls } from './TouchControlsVisibility';
 import {
   getZoomHintVisibility,
   MOBILE_ZOOM_HINT_KEYCAP_FRAMES,
+  TOUCH_CONTROL_BUTTON_GAP,
+  TOUCH_CONTROL_BUTTON_MARGIN,
+  TOUCH_CONTROL_BUTTON_SIZE_CSS,
 } from './ZoomHintLayout';
 
 export type TouchControlActions = {
@@ -78,13 +81,10 @@ const BUTTON_WIDTH = 96;
 const BUTTON_HEIGHT = 96;
 const BUTTON_IMAGE_SIZE = 72;
 const BUTTON_IMAGE_RATIO = BUTTON_IMAGE_SIZE / BUTTON_WIDTH;
-const GAMEPLAY_BUTTON_SIZE_CSS = 64;
 const BUTTON_PRESSED_SCALE = 0.75;
 const BUTTON_PRESS_DURATION_MS = 70;
 const BUTTON_RELEASE_DURATION_MS = 140;
 const MIN_HIT_TARGET_CSS_SIZE = 48;
-const BUTTON_MARGIN = 24;
-const BUTTON_GAP = 12;
 const SETTINGS_STORAGE_KEY = 'blade-voyage:touch-controls-mode';
 const PICKUP_HINT_STORAGE_KEY = 'blade-voyage:pickup-hint-enabled';
 const SETTINGS_PANEL_SCALE = 1.2;
@@ -469,18 +469,19 @@ export class TouchControls {
     const zoom = this.scene.cameras.main.zoom;
     const buttonSize =
       canvasWidth > 0
-        ? (GAMEPLAY_BUTTON_SIZE_CSS * width) / canvasWidth
+        ? (TOUCH_CONTROL_BUTTON_SIZE_CSS * width) / canvasWidth
         : BUTTON_WIDTH;
-    const gap = BUTTON_GAP;
-    const bottom = height - BUTTON_MARGIN - buttonSize;
+    const gap = TOUCH_CONTROL_BUTTON_GAP;
+    const bottom = height - TOUCH_CONTROL_BUTTON_MARGIN - buttonSize;
     const actionTop = bottom - buttonSize - gap;
-    const actionLeft = width - BUTTON_MARGIN - buttonSize * 2 - gap;
-    const actionRight = width - BUTTON_MARGIN - buttonSize;
+    const actionLeft =
+      width - TOUCH_CONTROL_BUTTON_MARGIN - buttonSize * 2 - gap;
+    const actionRight = width - TOUCH_CONTROL_BUTTON_MARGIN - buttonSize;
     const positions: Record<TouchButton, [number, number]> = {
-      left: [BUTTON_MARGIN, bottom],
-      right: [BUTTON_MARGIN + buttonSize + gap, bottom],
-      zoomIn: [BUTTON_MARGIN, actionTop],
-      zoomOut: [BUTTON_MARGIN + buttonSize + gap, actionTop],
+      left: [TOUCH_CONTROL_BUTTON_MARGIN, bottom],
+      right: [TOUCH_CONTROL_BUTTON_MARGIN + buttonSize + gap, bottom],
+      zoomIn: [TOUCH_CONTROL_BUTTON_MARGIN, actionTop],
+      zoomOut: [TOUCH_CONTROL_BUTTON_MARGIN + buttonSize + gap, actionTop],
       attack: [actionRight, actionTop],
       down: [actionLeft, bottom],
       throw: [actionLeft, actionTop],

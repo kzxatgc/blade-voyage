@@ -3,8 +3,10 @@ import { RENDER_DEPTH } from '../../shared/constants';
 import { getActionPromptKeycapFrame } from './ActionPromptHUD';
 import { getActionPromptUnitScale } from './ActionPromptLayout';
 import {
+  getTouchZoomHintPlacement,
   getZoomHintVisibility,
   MOBILE_ZOOM_HINT_KEYCAP_FRAMES,
+  TOUCH_CONTROL_BUTTON_SIZE_CSS,
 } from './ZoomHintLayout';
 
 export type ZoomHintInputMode = 'keyboard' | 'touch';
@@ -155,6 +157,10 @@ export class ZoomHintHUD {
   }
 
   private updateVisibility(): void {
+    const width = this.scene.scale.width;
+    const height = this.scene.scale.height;
+    const canvasBounds = this.scene.game.canvas.getBoundingClientRect();
+    const canvasWidth = canvasBounds.width > 0 ? canvasBounds.width : width;
     const visibility = getZoomHintVisibility(
       this.targetZoom,
       this.hintsEnabled
@@ -168,20 +174,35 @@ export class ZoomHintHUD {
       ...(showZoomIn && this.zoomInGroup ? [this.zoomInGroup] : []),
       ...(showZoomOut && this.zoomOutGroup ? [this.zoomOutGroup] : []),
     ];
-    const gap = HINT_GAP_CSS * this.unitScale;
+    const touchButtonSize =
+      canvasWidth > 0
+        ? (TOUCH_CONTROL_BUTTON_SIZE_CSS * width) / canvasWidth
+        : TOUCH_CONTROL_BUTTON_SIZE_CSS;
+    const touchPlacement =
+      this.inputMode === 'touch' && visibleGroups.length > 0
+        ? getTouchZoomHintPlacement(
+            height,
+            touchButtonSize,
+            Math.max(...visibleGroups.map((group) => group.height))
+          )
+        : undefined;
+    const groupScale = touchPlacement?.scale ?? 1;
+    const gap = HINT_GAP_CSS * this.unitScale * groupScale;
     const totalWidth =
-      visibleGroups.reduce((sum, group) => sum + group.width, 0) +
+      visibleGroups.reduce((sum, group) => sum + group.width * groupScale, 0) +
       gap * Math.max(0, visibleGroups.length - 1);
     let x = -totalWidth / 2;
 
     for (const group of visibleGroups) {
+      group.container.setScale(groupScale);
       group.container.setPosition(
         x,
-        this.scene.scale.height / 2 -
-          HINT_BOTTOM_MARGIN_CSS * this.unitScale -
-          group.height
+        touchPlacement?.y ??
+          height / 2 -
+            HINT_BOTTOM_MARGIN_CSS * this.unitScale -
+            group.height
       );
-      x += group.width + gap;
+      x += group.width * groupScale + gap;
     }
   }
 }
