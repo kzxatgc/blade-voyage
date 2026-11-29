@@ -20,12 +20,6 @@ void describe('Sword entity', () => {
     assert.equal(sword.velocity[1], 0.7);
   });
 
-  void it('despawns after 1200 frames', () => {
-    const sword = new Sword([100, 100]);
-    sword.timer = 1200;
-    assert.ok(sword.timer >= 1200); // manager removes at this threshold
-  });
-
   void it('starts in fall action with fall animation', () => {
     const sword = new Sword([100, 100]);
     assert.equal(sword.action, 'fall');
@@ -169,22 +163,18 @@ void describe('Sword entity', () => {
     assert.equal(sparksEffect.length, 3);
   });
 
-  void it('calculates blink visibility after 900 and 1080 frames', () => {
+  void it('starts blinking 2.5 seconds before pickup despawn', () => {
     const sword = new Sword([100, 100]);
 
-    sword.timer = 899;
+    sword.timer = 449;
     assert.equal(sword.isBlinking(), false);
 
-    // Between 900 and 1079: blink rate is 12
-    sword.timer = 900; // 900 // 12 = 75 (odd) -> false
-    assert.equal(sword.isBlinking(), false);
-    sword.timer = 912; // 912 // 12 = 76 (even) -> true
+    sword.timer = 462;
     assert.equal(sword.isBlinking(), true);
 
-    // At or after 1080: blink rate is 7
-    sword.timer = 1080; // 1080 // 7 = 154 (even) -> true
+    sword.timer = 546;
     assert.equal(sword.isBlinking(), true);
-    sword.timer = 1087; // 1087 // 7 = 155 (odd) -> false
+    sword.timer = 553;
     assert.equal(sword.isBlinking(), false);
   });
 
@@ -428,7 +418,7 @@ void describe('Swords manager', () => {
     assert.equal(manager.swords.length, 0);
   });
 
-  void it('removes swords when timer reaches or exceeds 1200 on update', () => {
+  void it('removes pickup swords after 10 seconds', () => {
     const tm = new Tilemap(32);
     tm.loadFromData({ tiles: {}, off_grid_tiles: [] });
 
@@ -436,18 +426,17 @@ void describe('Swords manager', () => {
     const manager = new Swords([0, 0], () => 0.5);
     const sword1 = new Sword([100, 100]);
     const sword2 = new Sword([200, 100]);
-    sword1.timer = 1199;
-    sword2.timer = 1200;
+    sword1.timer = 599;
+    sword2.timer = 600;
 
     manager.swords = [sword1, sword2];
 
     manager.update(tm);
 
-    // sword2 was at 1200, so it gets removed before update
-    // sword1 was at 1199, so it survives and increments to 1200
+    // The 10-second-old pickup is removed; the younger pickup reaches 10 seconds.
     assert.equal(manager.swords.length, 1);
     assert.equal(manager.swords[0], sword1);
-    assert.equal(sword1.timer, 1200);
+    assert.equal(sword1.timer, 600);
 
     // Next update removes sword1
     manager.update(tm);

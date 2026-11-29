@@ -88,12 +88,12 @@ export function createShieldParticleBurst(
   );
 }
 export const HEALTH_POTION_HEAL_AMOUNT = 1;
-const DEFAULT_POTION_LIFETIME_TICKS = 40 * TICK_RATE;
-export const HEALTH_POTION_LIFETIME_TICKS = 40 * TICK_RATE;
-export const FRENZY_POTION_LIFETIME_TICKS = 20 * TICK_RATE;
-export const SHIELD_POTION_LIFETIME_TICKS = 30 * TICK_RATE;
-export const POTION_BLINK_LEAD_TICKS = 300;
-export const POTION_FAST_BLINK_LEAD_TICKS = 120;
+const DEFAULT_POTION_LIFETIME_TICKS = 20 * TICK_RATE;
+export const HEALTH_POTION_LIFETIME_TICKS = 20 * TICK_RATE;
+export const FRENZY_POTION_LIFETIME_TICKS = 10 * TICK_RATE;
+export const SHIELD_POTION_LIFETIME_TICKS = 15 * TICK_RATE;
+export const POTION_BLINK_LEAD_TICKS = 2.5 * TICK_RATE;
+export const POTION_FAST_BLINK_LEAD_TICKS = TICK_RATE;
 
 export const createFrenzyPotionIdleAnimation = (): Animation =>
   new Animation('potion/frenzy/idle', 7, 8);

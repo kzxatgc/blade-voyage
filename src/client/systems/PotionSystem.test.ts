@@ -538,10 +538,12 @@ void describe('PotionSystem', () => {
     assert.equal(potion.velocity[1], 0);
   });
 
-  void it('uses each potion lifetime and starts blinking 300 ticks before expiry', () => {
-    assert.equal(HEALTH_POTION_LIFETIME_TICKS, 40 * TICK_RATE);
-    assert.equal(SHIELD_POTION_LIFETIME_TICKS, 30 * TICK_RATE);
-    assert.equal(FRENZY_POTION_LIFETIME_TICKS, 20 * TICK_RATE);
+  void it('uses halved potion lifetimes and warning windows', () => {
+    assert.equal(HEALTH_POTION_LIFETIME_TICKS, 20 * TICK_RATE);
+    assert.equal(SHIELD_POTION_LIFETIME_TICKS, 15 * TICK_RATE);
+    assert.equal(FRENZY_POTION_LIFETIME_TICKS, 10 * TICK_RATE);
+    assert.equal(POTION_BLINK_LEAD_TICKS, 2.5 * TICK_RATE);
+    assert.equal(POTION_FAST_BLINK_LEAD_TICKS, TICK_RATE);
 
     const potions = [
       [new HealthPotion([100, 200]), HEALTH_POTION_LIFETIME_TICKS],
@@ -562,7 +564,7 @@ void describe('PotionSystem', () => {
     }
   });
 
-  void it('blinks during the final 300 ticks and expires after its lifetime', () => {
+  void it('blinks during the final 150 ticks and expires after its lifetime', () => {
     const potion = new HealthPotion([100, 200]);
 
     potion.timer = potion.blinkStartTicks - 1;

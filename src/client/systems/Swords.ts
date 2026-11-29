@@ -1,5 +1,5 @@
 import { PhysicsEntity } from '../entities/PhysicsEntity.ts';
-import { RENDER_DEPTH } from '../../shared/constants.ts';
+import { RENDER_DEPTH, TICK_RATE } from '../../shared/constants.ts';
 import type { EntityPosition, EntityRect, EntitySize } from '../../shared/types.ts';
 import type { Tilemap } from './Tilemap.ts';
 import { Animation } from '../utils/Animation.ts';
@@ -7,6 +7,9 @@ import { Sparks } from './Sparks.ts';
 import type { PlaySfxOptions } from './Audio.ts';
 
 const EMBEDDED_SWORD_SINK = 2;
+const SWORD_PICKUP_LIFETIME_TICKS = 10 * TICK_RATE;
+const SWORD_PICKUP_BLINK_LEAD_TICKS = 2.5 * TICK_RATE;
+const SWORD_PICKUP_FAST_BLINK_LEAD_TICKS = TICK_RATE;
 
 export interface SwordEnemyTarget {
   enemyType: string;
@@ -129,8 +132,15 @@ export class Sword extends PhysicsEntity {
   }
 
   isBlinking(): boolean {
-    if (this.timer >= 900) {
-      const blinkRate = this.timer >= 1080 ? 7 : 12;
+    if (
+      this.timer >=
+      SWORD_PICKUP_LIFETIME_TICKS - SWORD_PICKUP_BLINK_LEAD_TICKS
+    ) {
+      const blinkRate =
+        this.timer >=
+        SWORD_PICKUP_LIFETIME_TICKS - SWORD_PICKUP_FAST_BLINK_LEAD_TICKS
+          ? 7
+          : 12;
       return Math.floor(this.timer / blinkRate) % 2 === 0;
     }
     return false;
@@ -565,7 +575,7 @@ export class Swords {
     }
 
     this.swords = this.swords.filter((sword) => {
-      if (sword.timer >= 1200) {
+      if (sword.timer >= SWORD_PICKUP_LIFETIME_TICKS) {
         sword.destroy();
         return false;
       }
