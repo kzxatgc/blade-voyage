@@ -2101,7 +2101,7 @@ export class Game extends Phaser.Scene {
       this.scene.start('LevelSelectScene', {
         skipEntrance: true,
         openOnLevelNumber: focusLevel.number,
-        openFromDailyChallenge: true,
+        openFromDailyChallenge: this.isDailyChallenge,
       });
     });
   }

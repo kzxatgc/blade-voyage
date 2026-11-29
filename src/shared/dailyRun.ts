@@ -107,6 +107,12 @@ export type DailyChallengeDefinition = {
 
 export const DAILY_MAP_POOL: readonly DailyChallengeDefinition[] = [
   { mapFile: 'maps/d01.json', cacheKey: 'daily-challenge-map-01' },
+  { mapFile: 'maps/d02.json', cacheKey: 'daily-challenge-map-02' },
+  { mapFile: 'maps/d03.json', cacheKey: 'daily-challenge-map-03' },
+  { mapFile: 'maps/d04.json', cacheKey: 'daily-challenge-map-04' },
+  { mapFile: 'maps/d05.json', cacheKey: 'daily-challenge-map-05' },
+  { mapFile: 'maps/d06.json', cacheKey: 'daily-challenge-map-06' },
+  { mapFile: 'maps/d07.json', cacheKey: 'daily-challenge-map-07' },
 ];
 
 export function getDailyChallengeDefinition(
@@ -117,12 +123,15 @@ export function getDailyChallengeDefinition(
     throw new RangeError('Daily challenge map pool cannot be empty.');
   }
 
-  let hash = 0;
-  for (let i = 0; i < dateString.length; i++) {
-    hash = (hash << 5) - hash + dateString.charCodeAt(i);
-    hash |= 0;
+  const date = new Date(`${dateString}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || getUtcDateString(date) !== dateString) {
+    throw new RangeError(
+      'Daily challenge date must be a valid UTC date in YYYY-MM-DD format.'
+    );
   }
-  const index = Math.abs(hash) % pool.length;
+
+  const weekdayIndex = (date.getUTCDay() + 6) % 7;
+  const index = weekdayIndex % pool.length;
   const definition = pool[index];
   if (!definition) {
     throw new Error('Failed to resolve daily challenge definition.');

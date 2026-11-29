@@ -175,29 +175,30 @@ void describe('Daily challenge run metrics', () => {
     );
   });
 
-  void it('resolves daily challenge map definitions deterministically by date', async () => {
+  void it('maps each UTC weekday to its matching daily challenge map', async () => {
     const { getDailyChallengeDefinition } = await import(dailyRunUrl);
 
-    const testPool = [
-      { mapFile: 'maps/d01.json', cacheKey: 'daily-challenge-map-01' },
-      { mapFile: 'maps/d02.json', cacheKey: 'daily-challenge-map-02' },
-      { mapFile: 'maps/d03.json', cacheKey: 'daily-challenge-map-03' },
+    const weekdayDates = [
+      ['2026-11-30', 'maps/d01.json'],
+      ['2026-12-01', 'maps/d02.json'],
+      ['2026-12-02', 'maps/d03.json'],
+      ['2026-12-03', 'maps/d04.json'],
+      ['2026-12-04', 'maps/d05.json'],
+      ['2026-12-05', 'maps/d06.json'],
+      ['2026-12-06', 'maps/d07.json'],
     ];
 
-    // Same date always resolves to same definition
-    const defA1 = getDailyChallengeDefinition('2026-11-28', testPool);
-    const defA2 = getDailyChallengeDefinition('2026-11-28', testPool);
-    assert.deepEqual(defA1, defA2);
+    for (const [date, expectedMapFile] of weekdayDates) {
+      assert.equal(getDailyChallengeDefinition(date).mapFile, expectedMapFile);
+    }
 
-    // Resolves from default pool
-    const defaultDef = getDailyChallengeDefinition('2026-11-28');
-    assert.equal(defaultDef.mapFile, 'maps/d01.json');
-    assert.equal(defaultDef.cacheKey, 'daily-challenge-map-01');
-
-    // Throws on empty pool
     assert.throws(
-      () => getDailyChallengeDefinition('2026-11-28', []),
+      () => getDailyChallengeDefinition('2026-11-30', []),
       /cannot be empty/
+    );
+    assert.throws(
+      () => getDailyChallengeDefinition('2026-02-30'),
+      /valid UTC date/
     );
   });
 });
