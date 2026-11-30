@@ -565,16 +565,16 @@ void describe('PotionSystem', () => {
   });
 
   void it('uses configured potion lifetimes and warning windows', () => {
-    assert.equal(HEALTH_POTION_LIFETIME_TICKS, 10 * TICK_RATE);
-    assert.equal(SHIELD_POTION_LIFETIME_TICKS, 8 * TICK_RATE);
-    assert.equal(FRENZY_POTION_LIFETIME_TICKS, 6 * TICK_RATE);
+    assert.equal(HEALTH_POTION_LIFETIME_TICKS, 8 * TICK_RATE);
+    assert.equal(SHIELD_POTION_LIFETIME_TICKS, 6 * TICK_RATE);
+    assert.equal(FRENZY_POTION_LIFETIME_TICKS, 5 * TICK_RATE);
     assert.equal(POTION_BLINK_LEAD_TICKS, 2.5 * TICK_RATE);
     assert.equal(POTION_FAST_BLINK_LEAD_TICKS, TICK_RATE);
 
     const potions = [
-      [new HealthPotion([100, 200]), HEALTH_POTION_LIFETIME_TICKS, 7.5, 9],
-      [new FrenzyPotion([140, 200]), FRENZY_POTION_LIFETIME_TICKS, 3.5, 5],
-      [new ShieldPotion([180, 200]), SHIELD_POTION_LIFETIME_TICKS, 5.5, 7],
+      [new HealthPotion([100, 200]), HEALTH_POTION_LIFETIME_TICKS, 5.5, 7],
+      [new FrenzyPotion([140, 200]), FRENZY_POTION_LIFETIME_TICKS, 2.5, 4],
+      [new ShieldPotion([180, 200]), SHIELD_POTION_LIFETIME_TICKS, 3.5, 5],
     ] as const;
 
     for (const [
