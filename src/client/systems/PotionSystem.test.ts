@@ -207,9 +207,9 @@ void describe('PotionSystem', () => {
     try {
       setDebugMode(true);
       DEBUG_CONFIG.boostPotionSpawnRates = false;
-      assert.equal(HEALTH_POTION_SPAWN_CHANCE, 0.0025);
-      assert.equal(FRENZY_POTION_SPAWN_CHANCE, 0.005);
-      assert.equal(SHIELD_POTION_SPAWN_CHANCE, 0.005);
+      assert.equal(HEALTH_POTION_SPAWN_CHANCE, 0.005);
+      assert.equal(FRENZY_POTION_SPAWN_CHANCE, 0.01);
+      assert.equal(SHIELD_POTION_SPAWN_CHANCE, 0.01);
       const healthRate = new PotionSystem(() => 0.001);
       const frenzyRate = new PotionSystem(() => 0.002);
       const shieldRate = new PotionSystem(() => 0.002);
