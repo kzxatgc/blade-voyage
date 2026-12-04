@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { attachMenuPopParticles } from '../systems/MenuPopParticles';
 
 const TITLE_HERO_KEY = 'title-hero-perspective';
 const TITLE_NEXT_KEY = 'title-next';
@@ -27,6 +28,10 @@ export class TitleScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDisplaySize(width, height)
       .setDepth(0);
+
+    attachMenuPopParticles(this, {
+      depth: 5,
+    });
 
     const titleGroup = this.add
       .container(centerX, entranceY)

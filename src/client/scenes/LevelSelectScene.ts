@@ -13,6 +13,7 @@ import {
   SOUND_STORAGE_KEY,
 } from '../systems/SettingsUI';
 import { IrisTransition, type IrisFocus } from '../systems/IrisTransition';
+import { attachMenuPopParticles } from '../systems/MenuPopParticles';
 import {
   getLevelNavArrowOffset,
   getLevelBoxFaceCenterOffsetY,
@@ -143,6 +144,9 @@ export class LevelSelectScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDisplaySize(width, height)
       .setDepth(0);
+    attachMenuPopParticles(this, {
+      depth: 9,
+    });
     const panel = this.add
       .image(
         centerX,

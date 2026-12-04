@@ -101,23 +101,24 @@ export class Spark {
     this.velocityY = Math.sin(angle) * speed;
   }
 
-  update(): boolean {
+  update(stepScale = 1): boolean {
     if (this.gravity !== 0) {
-      this.pos[0] += this.velocityX;
-      this.pos[1] += this.velocityY;
-      this.velocityY += this.gravity;
-      this.velocityX *= 0.98;
-      this.velocityY *= 0.98;
+      this.pos[0] += this.velocityX * stepScale;
+      this.pos[1] += this.velocityY * stepScale;
+      this.velocityY += this.gravity * stepScale;
+      const drag = Math.pow(0.98, stepScale);
+      this.velocityX *= drag;
+      this.velocityY *= drag;
       this.speed = Math.hypot(this.velocityX, this.velocityY);
       this.angle = Math.atan2(this.velocityY, this.velocityX);
-      this.age++;
+      this.age += stepScale;
       return this.age >= 36;
     }
 
-    this.pos[0] += Math.cos(this.angle) * this.speed;
-    this.pos[1] += Math.sin(this.angle) * this.speed;
+    this.pos[0] += Math.cos(this.angle) * this.speed * stepScale;
+    this.pos[1] += Math.sin(this.angle) * this.speed * stepScale;
 
-    this.speed = Math.max(0, this.speed - 0.1);
+    this.speed = Math.max(0, this.speed - 0.1 * stepScale);
     return this.speed === 0;
   }
 
@@ -171,7 +172,8 @@ export class Sparks {
     shape: SparkShape = 'diamond',
     size: number | readonly [number, number] = [3, 0.5],
     random: () => number = Math.random,
-    gravity = 0
+    gravity = 0,
+    minSpeed = 0
   ) {
     this.shape = shape;
     this.size = size;
@@ -190,12 +192,13 @@ export class Sparks {
       } else {
         angle = random() + direction + (flip ? Math.PI : 0);
       }
-      this.sparks.push(new Spark(pos, angle, random() * speed, gravity));
+      const sparkSpeed = minSpeed + random() * Math.max(0, speed - minSpeed);
+      this.sparks.push(new Spark(pos, angle, sparkSpeed, gravity));
     }
   }
 
-  update(): boolean {
-    this.sparks = this.sparks.filter((s) => !s.update());
+  update(stepScale = 1): boolean {
+    this.sparks = this.sparks.filter((s) => !s.update(stepScale));
     return this.sparks.length === 0;
   }
 
