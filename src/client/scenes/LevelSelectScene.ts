@@ -32,7 +32,8 @@ const MIN_CARD_GAP_CSS = 6;
 const NAV_BUTTON_BASE_SIZE = Math.round(84 * 1.2);
 const LEVEL_DIGIT_BASE_SIZE = 40;
 const PANEL_WIDTH = 896;
-const PANEL_HEIGHT = 480;
+const PANEL_HEIGHT = Math.round(480 * 0.88);
+const LEVEL_PICKER_VERTICAL_OFFSET_RATIO = 0.03;
 const LEVEL_CARD_OUTER_MARGIN_FACTOR = 1.2;
 const PANEL_ARROW_INSET = 22;
 const LEVEL_PICKER_SOUND = 'settings-click';
@@ -45,11 +46,11 @@ const FAST_CLICK_BOUNCE_RELEASE_DURATION_MS = 100;
 const LEVEL_CARD_HOVER_SCALE_FACTOR = 1.04;
 const LEVEL_CARD_HOVER_DURATION_MS = 100;
 const LEVEL_CARD_POINTER_OUT_DURATION_MS = 120;
-const LEVEL_PICKER_ENTRANCE_DURATION_MS = 800;
-const SOUND_BUTTON_ENTRANCE_LEAD_MS = 500;
+const LEVEL_PICKER_ENTRANCE_DURATION_MS = 839;
+const SOUND_BUTTON_ENTRANCE_LEAD_MS = 516;
 const PICKER_BUTTON_ENTRANCE_DELAY_MS =
   LEVEL_PICKER_ENTRANCE_DURATION_MS - SOUND_BUTTON_ENTRANCE_LEAD_MS;
-const SOUND_BUTTON_ENTRANCE_DURATION_MS = 600;
+const SOUND_BUTTON_ENTRANCE_DURATION_MS = 645;
 const DAILY_BUTTON_LABEL = 'DAILY CHALLENGE';
 const DAILY_BUTTON_MAX_WIDTH = 432;
 const DAILY_BUTTON_MAX_HEIGHT = 68;
@@ -57,7 +58,7 @@ const DAILY_BUTTON_TEXT_BASE_SIZE = 36;
 const DAILY_BUTTON_TEXT_MEASURE_SIZE = 16;
 const DAILY_BUTTON_TEXT_WIDTH_FACTOR = 0.88;
 const DAILY_BUTTON_TEXT_HEIGHT_FACTOR = 0.64;
-const DAILY_BUTTON_ENTRANCE_DURATION_MS = 500;
+const DAILY_BUTTON_ENTRANCE_DURATION_MS = 565;
 const DAILY_BUTTON_IDLE_SCALE = 1.035;
 const DAILY_BUTTON_IDLE_DURATION_MS = 900;
 const DAILY_BUTTON_PRESS_SCALE = 0.96;
@@ -143,7 +144,11 @@ export class LevelSelectScene extends Phaser.Scene {
       .setDisplaySize(width, height)
       .setDepth(0);
     const panel = this.add
-      .image(centerX, centerY, 'touch-settings-panel')
+      .image(
+        centerX,
+        centerY + height * LEVEL_PICKER_VERTICAL_OFFSET_RATIO,
+        'touch-settings-panel'
+      )
       .setDisplaySize(
         panelWidth * (1 - 2 * LEVEL_PICKER_PANEL_HORIZONTAL_INSET),
         panelHeight * (1 - 2 * LEVEL_PICKER_PANEL_VERTICAL_INSET)
@@ -418,7 +423,8 @@ export class LevelSelectScene extends Phaser.Scene {
     const panelWidth = Math.min(width - 72, PANEL_WIDTH);
     const panelHeight = Math.min(height - 48, PANEL_HEIGHT);
     const panelLeft = (width - panelWidth) / 2;
-    const panelTop = (height - panelHeight) / 2;
+    const panelTop =
+      (height - panelHeight) / 2 + height * LEVEL_PICKER_VERTICAL_OFFSET_RATIO;
     const columns = 4;
     const rows = LEVELS_PER_PAGE / columns;
     const boxDisplaySize = getLevelBoxDisplaySize(
@@ -469,7 +475,8 @@ export class LevelSelectScene extends Phaser.Scene {
     const panelWidth = Math.min(width - 72, PANEL_WIDTH);
     const panelHeight = Math.min(height - 48, PANEL_HEIGHT);
     const panelSide = (width - panelWidth) / 2;
-    const panelTop = (height - panelHeight) / 2;
+    const panelTop =
+      (height - panelHeight) / 2 + height * LEVEL_PICKER_VERTICAL_OFFSET_RATIO;
     const unitScale = this.getCanvasUnitScale();
     const navButtonSize = Math.max(
       NAV_BUTTON_BASE_SIZE,
@@ -543,7 +550,7 @@ export class LevelSelectScene extends Phaser.Scene {
       DAILY_BUTTON_MAX_WIDTH * unitScale
     );
     const topInset = 8 * unitScale;
-    const containerGap = 8 * unitScale;
+    const containerGap = 18 * unitScale;
     const availableButtonHeight = Math.max(
       0,
       panelTop - topInset - containerGap
