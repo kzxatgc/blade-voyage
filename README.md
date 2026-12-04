@@ -52,6 +52,7 @@ A 2D pirate action-platformer built for Reddit using [Devvit Web](https://develo
 
 ## Documentation
 
+- [Asset Attributions & Licenses](ATTRIBUTION.md): Third-party art, fonts, sounds, generated assets, and project-authored map data.
 - [Daily Challenge Scoring](docs/DAILY_CHALLENGE_SCORING.md): Score calculation, active-time and retry multipliers, and leaderboard tie-breaking.
 - [Anonymous Player Behaviour](docs/ANONYMOUS_PLAYER_BEHAVIOUR.md): How unlogged-in players are handled on the server, Redis, and `DailyResultPanel`.
 - [Redis Storage Schema](docs/REDIS_STORAGE_SCHEMA.md): Keys, sorted sets, and data structures used for daily results, streaks, and leaderboards.
@@ -63,4 +64,11 @@ A 2D pirate action-platformer built for Reddit using [Devvit Web](https://develo
 
 ## Credits
 
-Thanks to the Phaser team for [providing the Devvit Vite TypeScript template](https://github.com/phaserjs/template-vite-ts)!
+Thanks to:
+
+- The Phaser team for [providing the Devvit Vite TypeScript template](https://github.com/phaserjs/template-vite-ts).
+- Pixel Frog for the [Treasure Hunters](https://pixelfrog-assets.itch.io/treasure-hunters) asset pack.
+- CodeMan38 for the Press Start 2P font.
+- Kenney and the contributors credited in [ATTRIBUTION.md](ATTRIBUTION.md) for sound assets.
+
+See [ATTRIBUTION.md](ATTRIBUTION.md) for complete third-party asset and license details.
