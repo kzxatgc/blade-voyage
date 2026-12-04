@@ -119,6 +119,27 @@ export function getTouchZoomHintPlacement(
   };
 }
 
+export function getDisplayZoomValue(cameraZoom: number): number {
+  if (!Number.isFinite(cameraZoom)) {
+    return 1;
+  }
+  if (cameraZoom <= 2) {
+    return Math.max(0, cameraZoom * 0.5);
+  }
+  return cameraZoom - 1;
+}
+
+export function formatDisplayZoom(cameraZoom: number): {
+  whole: string;
+  fraction: string;
+} {
+  const displayZoom = getDisplayZoomValue(cameraZoom);
+  const text =
+    displayZoom < 0.495 ? displayZoom.toFixed(2) : displayZoom.toFixed(1);
+  const [whole = '0', fraction = '0'] = text.split('.');
+  return { whole, fraction };
+}
+
 export function getZoomHintVisibility(
   targetZoom: number,
   hintsEnabled = true

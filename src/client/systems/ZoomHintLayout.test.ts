@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  formatDisplayZoom,
+  getDisplayZoomValue,
   getTouchControlButtonSize,
   getTouchZoomHintPlacement,
   getZoomHintVisibility,
@@ -138,5 +140,23 @@ void describe('Responsive touch control button sizing', () => {
     const twoRowsHeight =
       TOUCH_CONTROL_BUTTON_MARGIN + size * 2 + TOUCH_CONTROL_BUTTON_GAP;
     assert.ok(twoRowsHeight < sceneHeight);
+  });
+});
+
+void describe('Display zoom mapping', () => {
+  void it('maps internal zoom levels 0.5, 1.0, 2.0, 3.0 to 0.25, 0.5, 1.0, 2.0', () => {
+    assert.equal(getDisplayZoomValue(0.5), 0.25);
+    assert.equal(getDisplayZoomValue(1.0), 0.5);
+    assert.equal(getDisplayZoomValue(2.0), 1.0);
+    assert.equal(getDisplayZoomValue(3.0), 2.0);
+  });
+
+  void it('shows two decimals only between 0.5 and 0.25, and one decimal at 0.5 and above', () => {
+    assert.deepEqual(formatDisplayZoom(0.5), { whole: '0', fraction: '25' });
+    assert.deepEqual(formatDisplayZoom(0.8), { whole: '0', fraction: '40' });
+    assert.deepEqual(formatDisplayZoom(1.0), { whole: '0', fraction: '5' });
+    assert.deepEqual(formatDisplayZoom(1.5), { whole: '0', fraction: '8' });
+    assert.deepEqual(formatDisplayZoom(2.0), { whole: '1', fraction: '0' });
+    assert.deepEqual(formatDisplayZoom(3.0), { whole: '2', fraction: '0' });
   });
 });
