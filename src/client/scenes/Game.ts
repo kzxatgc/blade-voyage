@@ -26,7 +26,11 @@ import { isMapData } from '../../shared/mapData';
 import { Player, SHIELD_DURATION_TICKS } from '../entities/Player';
 import { CloudImageSource, Clouds } from '../systems/Clouds';
 import { Particles } from '../systems/Particles';
-import { getSwordPickupArrowTransform, Swords } from '../systems/Swords';
+import {
+  getHorizontalThrowShakeOffset,
+  getSwordPickupArrowTransform,
+  Swords,
+} from '../systems/Swords';
 import { CannonSystem, type CannonDirection } from '../systems/CannonSystem';
 import {
   PotionSystem,
@@ -151,6 +155,8 @@ const CANNON_HIT_SHAKE_DURATION_MS = 100;
 const CANNON_HIT_SHAKE_INTENSITY = 0.0032;
 const CANNON_DESTROY_SHAKE_DURATION_MS = 120;
 const CANNON_DESTROY_SHAKE_INTENSITY = 0.0045;
+const THROW_SWORD_SHAKE_DURATION_MS = 1000;
+const THROW_SWORD_SHAKE_AMPLITUDE_PX = 8;
 const BUFF_INDICATOR_SHIFT_DURATION_MS = 180;
 const ATTACK_COOLDOWN_INDICATOR_SQUARES = 4;
 const ATTACK_COOLDOWN_INDICATOR_SIZE = 2;
@@ -204,6 +210,8 @@ export class Game extends Phaser.Scene {
   private sparksEffect: Sparks[] = [];
   private sparksGraphics?: Phaser.GameObjects.Graphics;
   private swordPickupArrow: Phaser.GameObjects.Image | undefined;
+  private throwShakeStartMs: number | undefined;
+  private throwShakeDirection: 1 | -1 = -1;
   private pickupHintEnabled = true;
   private tickAccumulator = 0;
   private scroll: [number, number] = [0, 0];
@@ -699,7 +707,14 @@ export class Game extends Phaser.Scene {
     this.swords = new Swords([0, 0], Math.random, this.sparksEffect);
     this.potionSystem = new PotionSystem(Math.random, this.sparksEffect);
     this.playerEntity = new Player([0, 0], this.particles, this.sparksEffect);
-    this.playerEntity.swordsSystem = this.swords;
+    const swords = this.swords;
+    this.playerEntity.swordsSystem = {
+      throwSword: (pos, flip) => {
+        const thrown = swords.throwSword(pos, flip);
+        this.triggerHorizontalThrowShake(flip);
+        return thrown;
+      },
+    };
     this.cannonSystem = new CannonSystem(
       this.tilemap,
       (direction) => {
@@ -1549,8 +1564,26 @@ export class Game extends Phaser.Scene {
     const interpolatedScrollY =
       this.previousScroll[1] +
       (this.scroll[1] - this.previousScroll[1]) * alpha;
+    const horizontalShakeOffset =
+      this.throwShakeStartMs !== undefined
+        ? getHorizontalThrowShakeOffset(
+            this.time.now - this.throwShakeStartMs,
+            THROW_SWORD_SHAKE_DURATION_MS,
+            THROW_SWORD_SHAKE_AMPLITUDE_PX,
+            this.throwShakeDirection
+          )
+        : 0;
+    if (
+      this.throwShakeStartMs !== undefined &&
+      this.time.now - this.throwShakeStartMs >= THROW_SWORD_SHAKE_DURATION_MS
+    ) {
+      this.throwShakeStartMs = undefined;
+    }
     this.cameras.main.setZoom(renderZoom);
-    this.cameras.main.setScroll(interpolatedScrollX, interpolatedScrollY);
+    this.cameras.main.setScroll(
+      interpolatedScrollX + horizontalShakeOffset,
+      interpolatedScrollY
+    );
     this.zoomHintHUD?.setCameraZoom(renderZoom);
     if (this.currentZoom !== this.healthIndicatorZoom) {
       this.layoutHealthIndicator();
@@ -2280,6 +2313,11 @@ export class Game extends Phaser.Scene {
     canvasTexture.setFilter(Phaser.Textures.FilterMode.NEAREST);
     canvasTexture.refresh();
     return textureKey;
+  }
+
+  private triggerHorizontalThrowShake(flip: boolean): void {
+    this.throwShakeStartMs = this.time.now;
+    this.throwShakeDirection = flip ? 1 : -1;
   }
 
   private createSwordPickupArrow(): Phaser.GameObjects.Image {

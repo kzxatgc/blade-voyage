@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  getHorizontalThrowShakeOffset,
   getSwordPickupArrowTransform,
   Sword,
   SpinningSword,
@@ -930,5 +931,17 @@ void describe('getSwordPickupArrowTransform', () => {
       },
     });
     assert.equal(appliedFlipY, true);
+  });
+});
+
+void describe('getHorizontalThrowShakeOffset', () => {
+  void it('produces a smooth damped horizontal oscillation that ends at zero', () => {
+    assert.equal(getHorizontalThrowShakeOffset(0, 180, 4, -1), 0);
+    const initialKick = getHorizontalThrowShakeOffset(30, 180, 4, -1);
+    assert.ok(initialKick < -2 && initialKick > -4);
+    const rebound = getHorizontalThrowShakeOffset(90, 180, 4, -1);
+    assert.ok(rebound > 0 && rebound < Math.abs(initialKick));
+    assert.equal(getHorizontalThrowShakeOffset(180, 180, 4, -1), 0);
+    assert.equal(getHorizontalThrowShakeOffset(250, 180, 4, -1), 0);
   });
 });

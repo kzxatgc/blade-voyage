@@ -34,6 +34,26 @@ export const getSwordPickupArrowTransform = (
   };
 };
 
+export const getHorizontalThrowShakeOffset = (
+  elapsedMs: number,
+  durationMs: number,
+  amplitude: number,
+  direction: 1 | -1
+): number => {
+  if (
+    !Number.isFinite(elapsedMs) ||
+    !Number.isFinite(durationMs) ||
+    durationMs <= 0 ||
+    elapsedMs <= 0 ||
+    elapsedMs >= durationMs
+  ) {
+    return 0;
+  }
+  const progress = elapsedMs / durationMs;
+  const decay = (1 - progress) * (1 - progress);
+  return direction * Math.sin(progress * Math.PI * 3) * amplitude * decay;
+};
+
 export interface SwordEnemyTarget {
   enemyType: string;
   dead: boolean;
