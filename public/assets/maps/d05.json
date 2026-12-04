@@ -122,7 +122,7 @@
     },
     "15;18": {
       "type": "grass",
-      "variant": 11,
+      "variant": 2,
       "loc": [
         15,
         18
@@ -352,30 +352,6 @@
         18
       ]
     },
-    "18;16": {
-      "type": "grass",
-      "variant": 12,
-      "loc": [
-        18,
-        16
-      ]
-    },
-    "22;14": {
-      "type": "grass",
-      "variant": 12,
-      "loc": [
-        22,
-        14
-      ]
-    },
-    "20;12": {
-      "type": "grass",
-      "variant": 12,
-      "loc": [
-        20,
-        12
-      ]
-    },
     "21;8": {
       "type": "grass",
       "variant": 12,
@@ -418,7 +394,7 @@
     },
     "25;3": {
       "type": "grass",
-      "variant": 9,
+      "variant": 10,
       "loc": [
         25,
         3
@@ -706,7 +682,7 @@
     },
     "16;22": {
       "type": "grass",
-      "variant": 1,
+      "variant": 4,
       "loc": [
         16,
         22
@@ -1090,7 +1066,7 @@
     },
     "14;19": {
       "type": "grass",
-      "variant": 5,
+      "variant": 4,
       "loc": [
         14,
         19
@@ -1122,7 +1098,7 @@
     },
     "15;21": {
       "type": "grass",
-      "variant": 5,
+      "variant": 4,
       "loc": [
         15,
         21
@@ -1130,7 +1106,7 @@
     },
     "15;20": {
       "type": "grass",
-      "variant": 1,
+      "variant": 4,
       "loc": [
         15,
         20
@@ -1138,7 +1114,7 @@
     },
     "16;20": {
       "type": "grass",
-      "variant": 11,
+      "variant": 2,
       "loc": [
         16,
         20
@@ -3272,22 +3248,6 @@
         2
       ]
     },
-    "17;21": {
-      "type": "cannon",
-      "variant": 0,
-      "loc": [
-        17,
-        21
-      ]
-    },
-    "15;19": {
-      "type": "cannon",
-      "variant": 0,
-      "loc": [
-        15,
-        19
-      ]
-    },
     "13;17": {
       "type": "grass",
       "variant": 4,
@@ -3742,22 +3702,6 @@
       "loc": [
         25,
         18
-      ]
-    },
-    "24;19": {
-      "type": "cannon",
-      "variant": 1,
-      "loc": [
-        24,
-        19
-      ]
-    },
-    "23;20": {
-      "type": "cannon",
-      "variant": 1,
-      "loc": [
-        23,
-        20
       ]
     },
     "18;22": {
@@ -8998,6 +8942,54 @@
       "loc": [
         4,
         23
+      ]
+    },
+    "15;19": {
+      "type": "grass",
+      "variant": 5,
+      "loc": [
+        15,
+        19
+      ]
+    },
+    "16;21": {
+      "type": "grass",
+      "variant": 5,
+      "loc": [
+        16,
+        21
+      ]
+    },
+    "22;15": {
+      "type": "grass",
+      "variant": 12,
+      "loc": [
+        22,
+        15
+      ]
+    },
+    "20;13": {
+      "type": "grass",
+      "variant": 12,
+      "loc": [
+        20,
+        13
+      ]
+    },
+    "24;3": {
+      "type": "grass",
+      "variant": 9,
+      "loc": [
+        24,
+        3
+      ]
+    },
+    "19;16": {
+      "type": "grass",
+      "variant": 12,
+      "loc": [
+        19,
+        16
       ]
     }
   },
