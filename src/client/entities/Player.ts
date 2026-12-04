@@ -28,6 +28,8 @@ export type PlayerParticleSystem = Pick<Particles, 'addParticle'> & {
 
 const QUESTION_MARK_HEAD_OVERLAP = 4;
 const QUESTION_MARK_FACING_RIGHT_OFFSET = 3;
+const SWORD_PICKUP_HORIZONTAL_PADDING = 12;
+const SWORD_PICKUP_VERTICAL_PADDING = 4;
 export const SHIELD_DURATION_TICKS = POWER_UP_DURATION_TICKS;
 
 export class Player extends PhysicsEntity {
@@ -272,16 +274,10 @@ export class Player extends PhysicsEntity {
 
   private getPlayerPickupBounds(playerRect: EntityRect): EntityRect {
     return {
-      x: Math.min(playerRect.x, this.pos[0]),
-      y: Math.min(playerRect.y, this.pos[1]),
-      width:
-        Math.max(playerRect.x + playerRect.width, this.pos[0] + this.size[0]) -
-        Math.min(playerRect.x, this.pos[0]),
-      height:
-        Math.max(
-          playerRect.y + playerRect.height,
-          this.pos[1] + this.size[1]
-        ) - Math.min(playerRect.y, this.pos[1]),
+      x: playerRect.x - SWORD_PICKUP_HORIZONTAL_PADDING,
+      y: playerRect.y - SWORD_PICKUP_VERTICAL_PADDING,
+      width: playerRect.width + SWORD_PICKUP_HORIZONTAL_PADDING * 2,
+      height: playerRect.height + SWORD_PICKUP_VERTICAL_PADDING * 2,
     };
   }
 

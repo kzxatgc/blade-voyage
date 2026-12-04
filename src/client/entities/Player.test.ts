@@ -610,6 +610,33 @@ void describe('Player', () => {
     assert.equal(player.getPickupableSword([sword]), undefined);
   });
 
+  void it('uses symmetric 12px horizontal pickup reach on both left and right sides', async () => {
+    const Player = await getPlayer();
+    const player = new Player([100, 200]); // playerRect: x in [122, 142], y in [204, 232]
+
+    const withinLeft = {
+      pos: [91, 204] as [number, number], // right edge 111 -> 11px gap from 122
+      rect: () => ({ x: 91, y: 204, width: 20, height: 20 }),
+    };
+    const withinRight = {
+      pos: [153, 204] as [number, number], // left edge 153 -> 11px gap from 142
+      rect: () => ({ x: 153, y: 204, width: 20, height: 20 }),
+    };
+    const outsideLeft = {
+      pos: [89, 204] as [number, number], // right edge 109 -> 13px gap from 122
+      rect: () => ({ x: 89, y: 204, width: 20, height: 20 }),
+    };
+    const outsideRight = {
+      pos: [155, 204] as [number, number], // left edge 155 -> 13px gap from 142
+      rect: () => ({ x: 155, y: 204, width: 20, height: 20 }),
+    };
+
+    assert.equal(player.getPickupableSword([withinLeft]), withinLeft);
+    assert.equal(player.getPickupableSword([withinRight]), withinRight);
+    assert.equal(player.getPickupableSword([outsideLeft]), undefined);
+    assert.equal(player.getPickupableSword([outsideRight]), undefined);
+  });
+
   void it('does not pick up if already has sword', async () => {
     const Player = await getPlayer();
     const player = new Player([100, 200]);
