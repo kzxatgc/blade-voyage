@@ -871,12 +871,16 @@ void describe('SpinningSword entity', () => {
 });
 
 void describe('getSwordPickupArrowTransform', () => {
-  void it('centers above the sword and animates vertical bobbing and pulse', () => {
+  void it('centers above the sword handle and mirrors x when flipped', () => {
     const base = getSwordPickupArrowTransform([100, 200], 0);
     assert.equal(base.x, 109);
     assert.equal(base.y, 192);
     assert.equal(base.scale, 1);
     assert.ok(base.alpha >= 0.9 && base.alpha <= 1);
+
+    const flipped = getSwordPickupArrowTransform([100, 200], 0, true);
+    assert.equal(flipped.x, 111);
+    assert.equal(flipped.y, 192);
 
     const peakTime = (Math.PI / 2) / 0.008;
     const peak = getSwordPickupArrowTransform([100, 200], peakTime);
@@ -884,5 +888,47 @@ void describe('getSwordPickupArrowTransform', () => {
     assert.ok(Math.abs(peak.y - 193.5) < 1e-6);
     assert.equal(peak.scale, 1);
     assert.ok(Math.abs(peak.alpha - 1) < 1e-6);
+  });
+
+  void it('spawns swords with 50/50 flip orientation and applies flipY on render', () => {
+    const tm = new Tilemap(32);
+    tm.loadFromData({
+      tiles: {
+        '0;5': { type: 'grass', variant: 0, loc: [0, 5] },
+      },
+      off_grid_tiles: [],
+    });
+
+    const seqA = [0.005, 0, 0.5, 0.2];
+    let idxA = 0;
+    const managerLeft = new Swords([0, 0], () => seqA[idxA++] ?? 0);
+    const swordLeft = managerLeft.spawnSword(tm);
+    assert.ok(swordLeft);
+    assert.equal(swordLeft.flip, true);
+
+    const seqB = [0.005, 0, 0.5, 0.8];
+    let idxB = 0;
+    const managerRight = new Swords([0, 0], () => seqB[idxB++] ?? 0);
+    const swordRight = managerRight.spawnSword(tm);
+    assert.ok(swordRight);
+    assert.equal(swordRight.flip, false);
+
+    let appliedFlipY: boolean | undefined;
+    swordLeft.render({
+      add: {
+        image() {
+          return {
+            setOrigin() {},
+            setPosition() {},
+            setTexture() {},
+            setFlipY(flip: boolean) {
+              appliedFlipY = flip;
+            },
+            destroy() {},
+          };
+        },
+      },
+    });
+    assert.equal(appliedFlipY, true);
   });
 });

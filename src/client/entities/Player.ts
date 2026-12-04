@@ -219,9 +219,9 @@ export class Player extends PhysicsEntity {
     super.setAction(action);
   }
 
-  getPickupableSword(
-    swords: PickupSwordTarget[]
-  ): PickupSwordTarget | undefined {
+  getPickupableSword<T extends PickupSwordTarget>(
+    swords: readonly T[]
+  ): T | undefined {
     if (this.swordState || this.pendingThrow || this.throwingAnimation) {
       return undefined;
     }

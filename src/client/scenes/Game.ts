@@ -2308,7 +2308,8 @@ export class Game extends Phaser.Scene {
 
     const { x, y, scale, alpha } = getSwordPickupArrowTransform(
       pickupableSword.pos,
-      this.time.now
+      this.time.now,
+      pickupableSword.flip
     );
     this.swordPickupArrow
       .setVisible(true)

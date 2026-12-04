@@ -21,12 +21,13 @@ export type SwordPickupArrowTransform = {
 
 export const getSwordPickupArrowTransform = (
   swordPos: readonly [number, number],
-  timeMs: number
+  timeMs: number,
+  flip = false
 ): SwordPickupArrowTransform => {
   const wave = Math.sin(timeMs * 0.008);
   const pulse = 0.5 + 0.5 * wave;
   return {
-    x: swordPos[0] + 9,
+    x: swordPos[0] + (flip ? 11 : 9),
     y: swordPos[1] - 8 + wave * 1.5,
     scale: 1,
     alpha: 0.9 + 0.1 * pulse,
@@ -78,6 +79,7 @@ export interface SwordRenderImage {
   setAngle?(angle: number): void;
   setRotation?(rotation: number): void;
   setFlipX?(flip: boolean): void;
+  setFlipY?(flip: boolean): void;
   setVisible?(visible: boolean): void;
   setDepth?(depth: number): void;
   setAlpha?(alpha: number): void;
@@ -93,6 +95,7 @@ export interface SwordRenderScene {
 export class Sword extends PhysicsEntity {
   timer = 0;
   landed = false;
+  override flip: boolean;
   sparksEffect: Sparks[] | undefined;
   private image: SwordRenderImage | null = null;
   private imageTexture: string | null = null;
@@ -101,7 +104,8 @@ export class Sword extends PhysicsEntity {
     pos: EntityPosition,
     size: EntitySize = [20, 20],
     animations?: Readonly<Record<string, Animation>>,
-    sparksEffect?: Sparks[]
+    sparksEffect?: Sparks[],
+    flip = false
   ) {
     super(
       'sword',
@@ -114,6 +118,7 @@ export class Sword extends PhysicsEntity {
     );
     this.timer = 0;
     this.landed = false;
+    this.flip = flip;
     this.sparksEffect = sparksEffect;
     this.setAction('fall');
   }
@@ -201,6 +206,7 @@ export class Sword extends PhysicsEntity {
       this.image = scene.add.image(renderX, renderY, texture);
       this.image.setOrigin(0.5, 0.5);
       this.image.setAngle?.(90);
+      this.image.setFlipY?.(this.flip);
       this.image.setDepth?.(targetDepth);
       this.imageTexture = texture;
     } else {
@@ -209,6 +215,7 @@ export class Sword extends PhysicsEntity {
         this.imageTexture = texture;
       }
       this.image.setPosition(renderX, renderY);
+      this.image.setFlipY?.(this.flip);
       this.image.setDepth?.(targetDepth);
       this.image.setVisible?.(true);
     }
@@ -483,7 +490,8 @@ export class Swords {
       renderPos,
       undefined,
       undefined,
-      this.sparksEffect
+      this.sparksEffect,
+      this.random() < 0.5
     );
     this.swords.push(sword);
 
