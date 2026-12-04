@@ -26,7 +26,7 @@ import { isMapData } from '../../shared/mapData';
 import { Player, SHIELD_DURATION_TICKS } from '../entities/Player';
 import { CloudImageSource, Clouds } from '../systems/Clouds';
 import { Particles } from '../systems/Particles';
-import { Swords } from '../systems/Swords';
+import { getSwordPickupArrowTransform, Swords } from '../systems/Swords';
 import { CannonSystem, type CannonDirection } from '../systems/CannonSystem';
 import {
   PotionSystem,
@@ -203,6 +203,7 @@ export class Game extends Phaser.Scene {
   private enemyIndicatorSprites: Phaser.GameObjects.Image[] = [];
   private sparksEffect: Sparks[] = [];
   private sparksGraphics?: Phaser.GameObjects.Graphics;
+  private swordPickupArrow: Phaser.GameObjects.Image | undefined;
   private pickupHintEnabled = true;
   private tickAccumulator = 0;
   private scroll: [number, number] = [0, 0];
@@ -989,6 +990,11 @@ export class Game extends Phaser.Scene {
     this.events.once('shutdown', () => this.actionPromptHUD?.destroy());
     this.events.once('shutdown', () => this.zoomHintHUD?.destroy());
     this.sparksGraphics = this.add.graphics().setDepth(RENDER_DEPTH.DEBUG);
+    this.swordPickupArrow = this.createSwordPickupArrow();
+    this.events.once('shutdown', () => {
+      this.swordPickupArrow?.destroy();
+      this.swordPickupArrow = undefined;
+    });
     this.tilemap.frontRender(
       this,
       [0, 0],
@@ -1652,6 +1658,7 @@ export class Game extends Phaser.Scene {
     this.playerSprite.clearTint();
 
     this.swords?.render(this);
+    this.updateSwordPickupArrow();
     this.cannonSystem?.render(this);
     this.potionSystem?.render(
       this,
@@ -2226,6 +2233,88 @@ export class Game extends Phaser.Scene {
         .setScale(placement.scale)
         .setVisible(true);
     }
+  }
+
+  private ensureSwordPickupArrowTexture(): string {
+    const textureKey = 'sword-pickup-arrow';
+    if (this.textures.exists(textureKey)) {
+      return textureKey;
+    }
+    const pixelSize = 2;
+    const rows = [
+      'BBBBB',
+      'BWWWB',
+      '.BSB.',
+      '..B..',
+    ];
+    const width = (rows[0]?.length ?? 0) * pixelSize;
+    const height = rows.length * pixelSize;
+    const canvasTexture = this.textures.createCanvas(
+      textureKey,
+      width,
+      height
+    );
+    if (!canvasTexture) {
+      return 'enemy-offscreen-arrow';
+    }
+    const ctx = canvasTexture.getContext();
+    ctx.clearRect(0, 0, width, height);
+
+    const palette: Record<string, string> = {
+      B: '#1e2230',
+      W: '#ffffff',
+      S: '#cbd5e1',
+    };
+    for (let y = 0; y < rows.length; y++) {
+      const row = rows[y] ?? '';
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x] ?? '.';
+        const color = palette[ch];
+        if (!color) {
+          continue;
+        }
+        ctx.fillStyle = color;
+        ctx.fillRect(x * pixelSize, y * pixelSize, pixelSize, pixelSize);
+      }
+    }
+    canvasTexture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    canvasTexture.refresh();
+    return textureKey;
+  }
+
+  private createSwordPickupArrow(): Phaser.GameObjects.Image {
+    const textureKey = this.ensureSwordPickupArrowTexture();
+    return this.add
+      .image(0, 0, textureKey)
+      .setOrigin(0.5, 0.5)
+      .setDepth(RENDER_DEPTH.PARTICLES)
+      .setVisible(false);
+  }
+
+  private updateSwordPickupArrow(): void {
+    if (!this.swordPickupArrow) {
+      return;
+    }
+
+    const pickupableSword =
+      this.playerEntity && !this.playerEntity.dead && this.swords
+        ? this.playerEntity.getPickupableSword(this.swords.swords)
+        : undefined;
+
+    if (!pickupableSword) {
+      this.swordPickupArrow.setVisible(false);
+      return;
+    }
+
+    const { x, y, scale, alpha } = getSwordPickupArrowTransform(
+      pickupableSword.pos,
+      this.time.now
+    );
+    this.swordPickupArrow
+      .setVisible(true)
+      .setPosition(x, y)
+      .setScale(scale)
+      .setAlpha(alpha);
   }
 
   private updateActionPromptHUD(): void {

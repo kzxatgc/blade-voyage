@@ -12,6 +12,27 @@ const SWORD_PICKUP_LIFETIME_TICKS = 8 * TICK_RATE;
 const SWORD_PICKUP_BLINK_LEAD_TICKS = 2.5 * TICK_RATE;
 const SWORD_PICKUP_FAST_BLINK_LEAD_TICKS = TICK_RATE;
 
+export type SwordPickupArrowTransform = {
+  x: number;
+  y: number;
+  scale: number;
+  alpha: number;
+};
+
+export const getSwordPickupArrowTransform = (
+  swordPos: readonly [number, number],
+  timeMs: number
+): SwordPickupArrowTransform => {
+  const wave = Math.sin(timeMs * 0.008);
+  const pulse = 0.5 + 0.5 * wave;
+  return {
+    x: swordPos[0] + 9,
+    y: swordPos[1] - 8 + wave * 1.5,
+    scale: 1,
+    alpha: 0.9 + 0.1 * pulse,
+  };
+};
+
 export interface SwordEnemyTarget {
   enemyType: string;
   dead: boolean;

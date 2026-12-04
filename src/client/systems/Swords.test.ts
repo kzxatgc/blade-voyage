@@ -2,7 +2,12 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { Sword, SpinningSword, Swords } from './Swords.ts';
+import {
+  getSwordPickupArrowTransform,
+  Sword,
+  SpinningSword,
+  Swords,
+} from './Swords.ts';
 import type { SwordEnemyTarget } from './Swords.ts';
 import { Tilemap } from './Tilemap.ts';
 import type { Sparks } from './Sparks.ts';
@@ -862,5 +867,22 @@ void describe('SpinningSword entity', () => {
     assert.equal(results.length, 0);
     assert.equal(enemyDamagedAmount, 0);
     assert.equal(manager.thrownSwords.length, 1);
+  });
+});
+
+void describe('getSwordPickupArrowTransform', () => {
+  void it('centers above the sword and animates vertical bobbing and pulse', () => {
+    const base = getSwordPickupArrowTransform([100, 200], 0);
+    assert.equal(base.x, 109);
+    assert.equal(base.y, 192);
+    assert.equal(base.scale, 1);
+    assert.ok(base.alpha >= 0.9 && base.alpha <= 1);
+
+    const peakTime = (Math.PI / 2) / 0.008;
+    const peak = getSwordPickupArrowTransform([100, 200], peakTime);
+    assert.equal(peak.x, 109);
+    assert.ok(Math.abs(peak.y - 193.5) < 1e-6);
+    assert.equal(peak.scale, 1);
+    assert.ok(Math.abs(peak.alpha - 1) < 1e-6);
   });
 });
