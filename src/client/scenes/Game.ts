@@ -143,7 +143,8 @@ const WATER_REFLECTION_SCALE = 3;
 const WATER_REFLECTION_MAX_WIDTH_RATIO = 0.4;
 const PLAYER_MOVE_SPEED = 2.0;
 const PLAYER_HIT_SHAKE_DURATION_MS = 100;
-const PLAYER_HIT_SHAKE_INTENSITY = 0.009;
+const PLAYER_HIT_SHAKE_INTENSITY = 0.01;
+const PLAYER_DEATH_SHAKE_INTENSITY = 0.012;
 const ENEMY_HIT_SHAKE_DURATION_MS = 100;
 const ENEMY_HIT_SHAKE_INTENSITY = 0.0023;
 const CANNON_HIT_SHAKE_DURATION_MS = 100;
@@ -2056,7 +2057,7 @@ export class Game extends Phaser.Scene {
 
     this.cameras.main.shake(
       PLAYER_HIT_SHAKE_DURATION_MS,
-      PLAYER_HIT_SHAKE_INTENSITY
+      player.dead ? PLAYER_DEATH_SHAKE_INTENSITY : PLAYER_HIT_SHAKE_INTENSITY
     );
     player.applyKnockback(knockDirection, 1.5, player.dead ? 2.5 : 0);
 
