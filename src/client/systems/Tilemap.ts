@@ -13,9 +13,28 @@ export interface TilemapRenderImage {
   setDepth?(depth: number): void;
 }
 
+export interface TilemapRenderTexture {
+  setOrigin(x: number, y: number): void;
+  setDepth?(depth: number): void;
+  stamp(
+    key: string,
+    frame?: string | number,
+    x?: number,
+    y?: number,
+    config?: { originX?: number; originY?: number }
+  ): void;
+  render?(): void;
+}
+
 export interface TilemapRenderScene {
   add: {
     image(x: number, y: number, texture: string): TilemapRenderImage;
+    renderTexture?(
+      x: number,
+      y: number,
+      width: number,
+      height: number
+    ): TilemapRenderTexture;
   };
 }
 
@@ -240,12 +259,18 @@ export class Tilemap {
     animations: Readonly<Record<string, AnimationFrameSource>> = {},
     excludedTileTypes: ReadonlySet<string> = new Set()
   ) {
+    const staticTiles: TileData[] = [];
     for (const tile of Object.values(this.tiles)) {
       if (excludedTileTypes.has(tile.type)) {
         continue;
       }
 
       const animation = animations[tile.type];
+      if (!animation && typeof scene.add.renderTexture === 'function') {
+        staticTiles.push(tile);
+        continue;
+      }
+
       const image = scene.add.image(
         tile.loc[0] * this.tileSize - offset[0],
         tile.loc[1] * this.tileSize - offset[1],
@@ -256,6 +281,41 @@ export class Tilemap {
       if (animation) {
         this.animatedImages.push({ type: tile.type, image });
       }
+    }
+
+    if (
+      staticTiles.length > 0 &&
+      typeof scene.add.renderTexture === 'function'
+    ) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const tile of staticTiles) {
+        const worldX = tile.loc[0] * this.tileSize - offset[0];
+        const worldY = tile.loc[1] * this.tileSize - offset[1];
+        minX = Math.min(minX, worldX);
+        minY = Math.min(minY, worldY);
+        maxX = Math.max(maxX, worldX + this.tileSize);
+        maxY = Math.max(maxY, worldY + this.tileSize);
+      }
+      const rt = scene.add.renderTexture(
+        minX,
+        minY,
+        Math.max(1, maxX - minX),
+        Math.max(1, maxY - minY)
+      );
+      rt.setOrigin(0, 0);
+      rt.setDepth?.(RENDER_DEPTH.FRONT_TILES);
+      for (const tile of staticTiles) {
+        const localX = tile.loc[0] * this.tileSize - offset[0] - minX;
+        const localY = tile.loc[1] * this.tileSize - offset[1] - minY;
+        rt.stamp(`${tile.type}/${tile.variant}`, undefined, localX, localY, {
+          originX: 0,
+          originY: 0,
+        });
+      }
+      rt.render?.();
     }
 
     for (const tile of this.offGridTiles) {

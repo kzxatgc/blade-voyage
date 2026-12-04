@@ -473,6 +473,58 @@ void describe('Tilemap front rendering', () => {
       ]
     );
   });
+
+  void it('bakes static front tiles into a single RenderTexture when supported', async () => {
+    const Tilemap = await getTilemap();
+    const tilemap = new Tilemap(32);
+    tilemap.loadFromData({
+      tiles: {
+        '1;2': { type: 'grass', variant: 0, loc: [1, 2] },
+        '2;2': { type: 'grass', variant: 1, loc: [2, 2] },
+      },
+      off_grid_tiles: [],
+    });
+
+    const imageDraws: string[] = [];
+    const stamps: { key: string; x: number; y: number }[] = [];
+    let rtBounds: { x: number; y: number; width: number; height: number } | null = null;
+    let rendered = false;
+    tilemap.frontRender(
+      {
+        add: {
+          image(_x, _y, texture) {
+            imageDraws.push(texture);
+            return {
+              setOrigin() {},
+              setTexture() {},
+            };
+          },
+          renderTexture(x, y, width, height) {
+            rtBounds = { x, y, width, height };
+            return {
+              setOrigin() {},
+              setDepth() {},
+              stamp(key, _frame, sx = 0, sy = 0) {
+                stamps.push({ key, x: sx, y: sy });
+              },
+              render() {
+                rendered = true;
+              },
+            };
+          },
+        },
+      },
+      [0, 0]
+    );
+
+    assert.equal(imageDraws.length, 0);
+    assert.equal(rendered, true);
+    assert.deepEqual(rtBounds, { x: 32, y: 64, width: 64, height: 32 });
+    assert.deepEqual(stamps, [
+      { key: 'grass/0', x: 0, y: 0 },
+      { key: 'grass/1', x: 32, y: 0 },
+    ]);
+  });
 });
 
 void describe('Tilemap autotiling', () => {
