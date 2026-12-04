@@ -4,13 +4,15 @@ import type { EntityPosition, EntityRect, EntitySize } from '../../shared/types.
 import type { Tilemap } from './Tilemap.ts';
 import { Animation } from '../utils/Animation.ts';
 import { Sparks } from './Sparks.ts';
-import type { PlaySfxOptions } from './Audio.ts';
+import { getDistanceVolumeScale, type PlaySfxOptions } from './Audio.ts';
 
 const EMBEDDED_SWORD_SINK = 2;
 const SWORD_SPAWN_CHANCE = 0.04;
 const SWORD_PICKUP_LIFETIME_TICKS = 8 * TICK_RATE;
 const SWORD_PICKUP_BLINK_LEAD_TICKS = 2.5 * TICK_RATE;
 const SWORD_PICKUP_FAST_BLINK_LEAD_TICKS = TICK_RATE;
+export const SWORD_SFX_MAX_DISTANCE = 750;
+export const SWORD_EMBED_SFX_MIN_VOLUME_SCALE = 0.1;
 
 export type SwordPickupArrowTransform = {
   x: number;
@@ -293,7 +295,8 @@ export class SpinningSword extends PhysicsEntity {
   override update(
     tilemap: Pick<Tilemap, 'physicalRectsAround' | 'platformsAround'> &
       Partial<Pick<Tilemap, 'getEmbeddedEdgeInset'>>,
-    movement: EntityPosition = [0, 0]
+    movement: EntityPosition = [0, 0],
+    listenerPos?: readonly [number, number]
   ) {
     if (this.deflectionCooldown > 0) {
       this.deflectionCooldown -= 1;
@@ -330,7 +333,13 @@ export class SpinningSword extends PhysicsEntity {
       this.velocity[1] = 0;
 
       if (!this.sparksTriggered) {
-        this.playSfx?.('sword/strike/stone');
+        const volumeScale = getDistanceVolumeScale(
+          this.pos,
+          listenerPos,
+          SWORD_SFX_MAX_DISTANCE,
+          SWORD_EMBED_SFX_MIN_VOLUME_SCALE
+        );
+        this.playSfx?.('sword/strike/stone', { volumeScale });
         const sparkPos: [number, number] = [
           this.pos[0] + (this.flip ? 0 : 12),
           this.pos[1],
@@ -648,11 +657,21 @@ export class Swords {
     const hitResults: SwordHitResult[] = [];
 
     this.thrownSwords = this.thrownSwords.filter((sword) => {
-      sword.update(tilemap, movement);
+      sword.update(tilemap, movement, playerPos);
 
       if (sword.action === 'spinning') {
         if (sword.indexChanged) {
-          sword.playSfx?.('sword/spinning', { sequenceIndex: sword.spinningSfxIndex });
+          const volumeScale = getDistanceVolumeScale(
+            sword.pos,
+            playerPos,
+            SWORD_SFX_MAX_DISTANCE
+          );
+          if (volumeScale > 0) {
+            sword.playSfx?.('sword/spinning', {
+              sequenceIndex: sword.spinningSfxIndex,
+              volumeScale,
+            });
+          }
           sword.spinningSfxIndex += 1;
         }
       }

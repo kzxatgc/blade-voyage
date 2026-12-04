@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { SFX_DEFINITIONS, SoundSystem, type SoundPlayer } from './Audio.ts';
+import {
+  getDistanceVolumeScale,
+  SFX_DEFINITIONS,
+  SoundSystem,
+  type SoundPlayer,
+} from './Audio.ts';
 
 void describe('SoundSystem and SFX_DEFINITIONS', () => {
   void it('defines every sound category', () => {
@@ -150,5 +155,27 @@ void describe('SoundSystem and SFX_DEFINITIONS', () => {
       soundSystem.play('player/pickup_sword'),
       'sfx/player/pickup_sword.wav'
     );
+  });
+});
+
+void describe('getDistanceVolumeScale', () => {
+  void it('returns 1 when listenerPos is missing or maxDistance is non-positive', () => {
+    assert.equal(getDistanceVolumeScale([100, 100], undefined, 750), 1);
+    assert.equal(getDistanceVolumeScale([100, 100], [0, 0], 0), 1);
+    assert.equal(getDistanceVolumeScale([100, 100], [0, 0], -50), 1);
+  });
+
+  void it('linearly attenuates volume with distance and clamps at minScale', () => {
+    assert.equal(getDistanceVolumeScale([0, 0], [0, 0], 750), 1);
+    assert.equal(getDistanceVolumeScale([375, 0], [0, 0], 750), 0.5);
+    assert.equal(getDistanceVolumeScale([750, 0], [0, 0], 750), 0);
+    assert.equal(getDistanceVolumeScale([1200, 0], [0, 0], 750), 0);
+
+    assert.equal(getDistanceVolumeScale([0, 0], [0, 0], 750, 0.1), 1);
+    assert.ok(
+      Math.abs(getDistanceVolumeScale([375, 0], [0, 0], 750, 0.1) - 0.55) < 1e-9
+    );
+    assert.equal(getDistanceVolumeScale([750, 0], [0, 0], 750, 0.1), 0.1);
+    assert.equal(getDistanceVolumeScale([1200, 0], [0, 0], 750, 0.1), 0.1);
   });
 });

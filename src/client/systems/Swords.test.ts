@@ -5,10 +5,13 @@ import { describe, it } from 'node:test';
 import {
   getHorizontalThrowShakeOffset,
   getSwordPickupArrowTransform,
+  SWORD_EMBED_SFX_MIN_VOLUME_SCALE,
+  SWORD_SFX_MAX_DISTANCE,
   Sword,
   SpinningSword,
   Swords,
 } from './Swords.ts';
+import type { PlaySfxOptions } from './Audio.ts';
 import type { SwordEnemyTarget } from './Swords.ts';
 import { Tilemap } from './Tilemap.ts';
 import type { Sparks } from './Sparks.ts';
@@ -971,5 +974,84 @@ void describe('SpinningSword pixel-edge embed alignment', () => {
     // Subsequent updates while embedded do not shift again.
     sword.update(mockTilemap);
     assert.equal(sword.pos[0], 18);
+  });
+});
+
+void describe('Thrown sword distance-based audio attenuation', () => {
+  void it('scales spinning sword sound weaker as it flies away and mutes beyond max distance', () => {
+    const tm = new Tilemap(32);
+    tm.loadFromData({ tiles: {}, off_grid_tiles: [] });
+    const manager = new Swords();
+    const played: Array<{ name: string; options: PlaySfxOptions | undefined }> = [];
+    manager.playSfx = (name, options) => {
+      played.push({ name, options });
+    };
+
+    const playerPos: [number, number] = [0, 100];
+    manager.throwSword([0, 100], false);
+
+    // Run until 2 spinning sfx ticks occur (every 6 frames)
+    for (let i = 0; i < 12; i++) {
+      manager.update(tm, [0, 0], playerPos, [], false);
+    }
+
+    const spinCalls = played.filter((c) => c.name === 'sword/spinning');
+    assert.equal(spinCalls.length, 2);
+    const firstScale = spinCalls[0]!.options?.volumeScale ?? 0;
+    const secondScale = spinCalls[1]!.options?.volumeScale ?? 0;
+    assert.ok(firstScale < 1 && firstScale > secondScale);
+
+    // Move sword past max distance (750px): spinning sfx should not play
+    const countBeforeFar = played.filter((c) => c.name === 'sword/spinning').length;
+    manager.thrownSwords[0]!.pos[0] = SWORD_SFX_MAX_DISTANCE + 50;
+    for (let i = 0; i < 6; i++) {
+      manager.update(tm, [0, 0], playerPos, [], false);
+    }
+    const countAfterFar = played.filter((c) => c.name === 'sword/spinning').length;
+    assert.equal(countAfterFar, countBeforeFar);
+
+    // Move player closer: spinning sfx resumes with higher volume
+    playerPos[0] = SWORD_SFX_MAX_DISTANCE;
+    for (let i = 0; i < 6; i++) {
+      manager.update(tm, [0, 0], playerPos, [], false);
+    }
+    const finalSpinCalls = played.filter((c) => c.name === 'sword/spinning');
+    assert.equal(finalSpinCalls.length, countAfterFar + 1);
+    assert.ok((finalSpinCalls.at(-1)!.options?.volumeScale ?? 0) > 0.8);
+  });
+
+  void it('scales stone embed sound by distance with a 10% minimum volume floor', () => {
+    const tm = new Tilemap(32);
+    tm.loadFromData({
+      tiles: {
+        '1;0': { type: 'grass', variant: 8, loc: [1, 0] },
+      },
+      off_grid_tiles: [],
+    });
+
+    // Near embed
+    const nearPlayed: Array<{ name: string; options: PlaySfxOptions | undefined }> = [];
+    const nearSword = new SpinningSword([12, 10], false);
+    nearSword.playSfx = (name, options) => {
+      nearPlayed.push({ name, options });
+    };
+    nearSword.update(tm, [0, 0], [12, 10]);
+    assert.equal(nearPlayed.length, 1);
+    assert.equal(nearPlayed[0]!.name, 'sword/strike/stone');
+    assert.ok((nearPlayed[0]!.options?.volumeScale ?? 0) > 0.95);
+
+    // Far embed (> 750px away from listener): clamps to 10% floor
+    const farPlayed: Array<{ name: string; options: PlaySfxOptions | undefined }> = [];
+    const farSword = new SpinningSword([12, 10], false);
+    farSword.playSfx = (name, options) => {
+      farPlayed.push({ name, options });
+    };
+    farSword.update(tm, [0, 0], [1000, 10]);
+    assert.equal(farPlayed.length, 1);
+    assert.equal(farPlayed[0]!.name, 'sword/strike/stone');
+    assert.equal(
+      farPlayed[0]!.options?.volumeScale,
+      SWORD_EMBED_SFX_MIN_VOLUME_SCALE
+    );
   });
 });

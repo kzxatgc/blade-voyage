@@ -127,6 +127,26 @@ export interface PlaySfxOptions {
   volumeScale?: number | undefined;
 }
 
+/**
+ * Computes a linear distance-based volume multiplier in [minScale, 1].
+ * Returns 1 when listenerPos is unavailable or maxDistance is non-positive.
+ */
+export const getDistanceVolumeScale = (
+  sourcePos: readonly [number, number],
+  listenerPos: readonly [number, number] | undefined,
+  maxDistance: number,
+  minScale = 0
+): number => {
+  if (!listenerPos || !Number.isFinite(maxDistance) || maxDistance <= 0) {
+    return 1;
+  }
+  const dx = sourcePos[0] - listenerPos[0];
+  const dy = sourcePos[1] - listenerPos[1];
+  const distance = Math.hypot(dx, dy);
+  const clamped = Math.max(0, Math.min(1, 1 - distance / maxDistance));
+  return minScale + (1 - minScale) * clamped;
+};
+
 export class SoundSystem {
   private readonly sound?: SoundPlayer | undefined;
   private readonly random: () => number;
