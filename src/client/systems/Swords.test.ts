@@ -945,3 +945,31 @@ void describe('getHorizontalThrowShakeOffset', () => {
     assert.equal(getHorizontalThrowShakeOffset(250, 180, 4, -1), 0);
   });
 });
+
+void describe('SpinningSword pixel-edge embed alignment', () => {
+  void it('advances an embedding sword by the tile opaque edge inset once', () => {
+    const sword = new SpinningSword([12, 10], false);
+    const tm = new Tilemap(32);
+    tm.loadFromData({
+      tiles: {
+        '1;0': { type: 'grass', variant: 8, loc: [1, 0] },
+      },
+      off_grid_tiles: [],
+    });
+    const mockTilemap = {
+      physicalRectsAround: (pos: [number, number]) =>
+        tm.physicalRectsAround(pos),
+      platformsAround: (...args: Parameters<Tilemap['platformsAround']>) =>
+        tm.platformsAround(...args),
+      getEmbeddedEdgeInset: () => 5,
+    };
+
+    sword.update(mockTilemap);
+    assert.equal(sword.action, 'embedded');
+    assert.equal(sword.pos[0], 18); // 32 - 19 + 5
+
+    // Subsequent updates while embedded do not shift again.
+    sword.update(mockTilemap);
+    assert.equal(sword.pos[0], 18);
+  });
+});

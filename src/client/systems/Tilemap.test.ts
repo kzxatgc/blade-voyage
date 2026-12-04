@@ -525,6 +525,17 @@ void describe('Tilemap front rendering', () => {
       { key: 'grass/1', x: 32, y: 0 },
     ]);
   });
+
+  void it('computes per-row opaque pixel insets for curved tile edges', async () => {
+    const { computeTileRowOpaqueInsets } = await getTilemapModule();
+    const insets = computeTileRowOpaqueInsets(
+      8,
+      4,
+      (x, y) => x >= y + 1 && x <= 7 - y
+    );
+    assert.deepEqual(Array.from(insets.left), [1, 2, 3, 4]);
+    assert.deepEqual(Array.from(insets.right), [0, 1, 2, 3]);
+  });
 });
 
 void describe('Tilemap autotiling', () => {

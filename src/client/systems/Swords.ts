@@ -144,7 +144,8 @@ export class Sword extends PhysicsEntity {
   }
 
   override update(
-    tilemap: Pick<Tilemap, 'physicalRectsAround' | 'platformsAround'>,
+    tilemap: Pick<Tilemap, 'physicalRectsAround' | 'platformsAround'> &
+      Partial<Pick<Tilemap, 'getEmbeddedEdgeInset'>>,
     movement: EntityPosition = [0, 0]
   ) {
     super.update(tilemap, movement);
@@ -290,7 +291,8 @@ export class SpinningSword extends PhysicsEntity {
   }
 
   override update(
-    tilemap: Pick<Tilemap, 'physicalRectsAround' | 'platformsAround'>,
+    tilemap: Pick<Tilemap, 'physicalRectsAround' | 'platformsAround'> &
+      Partial<Pick<Tilemap, 'getEmbeddedEdgeInset'>>,
     movement: EntityPosition = [0, 0]
   ) {
     if (this.deflectionCooldown > 0) {
@@ -316,6 +318,13 @@ export class SpinningSword extends PhysicsEntity {
     }
 
     if (this.collision.right || this.collision.left) {
+      if (this.action !== 'embedded') {
+        const hitSide = this.collision.right ? 'right' : 'left';
+        const inset = tilemap.getEmbeddedEdgeInset?.(this.rect(), hitSide) ?? 0;
+        if (inset > 0) {
+          this.pos[0] += this.collision.right ? inset : -inset;
+        }
+      }
       this.setAction('embedded');
       this.velocity[0] = 0;
       this.velocity[1] = 0;

@@ -7,6 +7,41 @@ import type {
 } from '../../shared/types';
 import { PHYSICAL_TILES, RENDER_DEPTH } from '../../shared/constants.ts';
 
+export type TileRowOpaqueInsets = {
+  left: Int16Array;
+  right: Int16Array;
+};
+
+export type TileTextureSourceProvider = (key: string) => unknown;
+
+export function computeTileRowOpaqueInsets(
+  width: number,
+  height: number,
+  isOpaque: (x: number, y: number) => boolean
+): TileRowOpaqueInsets {
+  const left = new Int16Array(height);
+  const right = new Int16Array(height);
+  for (let y = 0; y < height; y++) {
+    let leftInset = -1;
+    for (let x = 0; x < width; x++) {
+      if (isOpaque(x, y)) {
+        leftInset = x;
+        break;
+      }
+    }
+    let rightInset = -1;
+    for (let x = width - 1; x >= 0; x--) {
+      if (isOpaque(x, y)) {
+        rightInset = width - 1 - x;
+        break;
+      }
+    }
+    left[y] = leftInset;
+    right[y] = rightInset;
+  }
+  return { left, right };
+}
+
 export interface TilemapRenderImage {
   setOrigin(x: number, y: number): void;
   setTexture(texture: string): void;
@@ -123,6 +158,8 @@ export class Tilemap {
     type: string;
     image: TilemapRenderImage;
   }[] = [];
+  private textureSourceProvider: TileTextureSourceProvider | undefined;
+  private readonly opaqueInsetCache = new Map<string, TileRowOpaqueInsets>();
 
   constructor(size = 32) {
     this.tileSize = size;
@@ -222,6 +259,97 @@ export class Tilemap {
         width: this.tileSize,
         height: this.tileSize,
       }));
+  }
+
+  setTextureSourceProvider(provider: TileTextureSourceProvider): void {
+    this.textureSourceProvider = provider;
+    this.opaqueInsetCache.clear();
+  }
+
+  getEmbeddedEdgeInset(rect: Rect, hitSide: 'left' | 'right'): number {
+    const startY = Math.floor(rect.y);
+    const endY = Math.floor(rect.y + rect.height - 1);
+    if (endY < startY) {
+      return 0;
+    }
+
+    const tileCol =
+      hitSide === 'right'
+        ? Math.floor((rect.x + rect.width) / this.tileSize)
+        : Math.floor((rect.x - 1) / this.tileSize);
+    const startRow = Math.floor(startY / this.tileSize);
+    const endRow = Math.floor(endY / this.tileSize);
+    const maxInset = Math.floor(this.tileSize / 2);
+
+    let minInset = Infinity;
+    for (let row = startRow; row <= endRow; row++) {
+      const tile = this.tiles[`${tileCol};${row}`];
+      if (!tile || !PHYSICAL_TILES.has(tile.type)) {
+        continue;
+      }
+      const insets = this.getOrComputeTileInsets(`${tile.type}/${tile.variant}`);
+      if (!insets) {
+        continue;
+      }
+      const tileY = row * this.tileSize;
+      const localStartY = Math.max(0, startY - tileY);
+      const localEndY = Math.min(insets.left.length - 1, endY - tileY);
+      const rowInsets = hitSide === 'right' ? insets.left : insets.right;
+      for (let localY = localStartY; localY <= localEndY; localY++) {
+        const inset = rowInsets[localY] ?? -1;
+        if (inset >= 0 && inset < minInset) {
+          minInset = inset;
+        }
+      }
+    }
+
+    if (!Number.isFinite(minInset)) {
+      return 0;
+    }
+    return Math.max(0, Math.min(maxInset, minInset));
+  }
+
+  private getOrComputeTileInsets(
+    textureKey: string
+  ): TileRowOpaqueInsets | undefined {
+    const cached = this.opaqueInsetCache.get(textureKey);
+    if (cached) {
+      return cached;
+    }
+    const source = this.textureSourceProvider?.(textureKey);
+    if (
+      !(
+        typeof HTMLImageElement !== 'undefined' &&
+        source instanceof HTMLImageElement
+      ) &&
+      !(
+        typeof HTMLCanvasElement !== 'undefined' &&
+        source instanceof HTMLCanvasElement
+      )
+    ) {
+      return undefined;
+    }
+    const width = source.width;
+    const height = source.height;
+    if (width <= 0 || height <= 0 || typeof document === 'undefined') {
+      return undefined;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return undefined;
+    }
+    ctx.drawImage(source, 0, 0);
+    const { data } = ctx.getImageData(0, 0, width, height);
+    const computed = computeTileRowOpaqueInsets(
+      width,
+      height,
+      (x, y) => (data[(y * width + x) * 4 + 3] ?? 0) > 0
+    );
+    this.opaqueInsetCache.set(textureKey, computed);
+    return computed;
   }
 
   solidCheck(pos: TileLocation): TileData | undefined {

@@ -1010,6 +1010,9 @@ export class Game extends Phaser.Scene {
       this.swordPickupArrow?.destroy();
       this.swordPickupArrow = undefined;
     });
+    this.tilemap.setTextureSourceProvider((key) =>
+      this.textures.get(key).getSourceImage()
+    );
     this.tilemap.frontRender(
       this,
       [0, 0],
