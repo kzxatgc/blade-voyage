@@ -86,6 +86,10 @@ export class Preloader extends Scene {
 
     this.load.audio('settings-click', 'sfx/ui/settings-click.wav');
     this.load.image('title-player-avatar', 'img/ui/title/player-avatar.png');
+    this.load.image(
+      'title-hero-perspective',
+      'img/ui/title/hero-perspective.png'
+    );
     this.load.image('title-next', 'img/ui/title/next-button.png');
     this.load.image(
       'title-next-pressed',

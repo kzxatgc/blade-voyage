@@ -720,3 +720,14 @@ These level layouts were authored for Blade Voyage and contain project-created t
 - **Source Link**: https://freesound.org/people/JoelAudio/sounds/135459/
 - **License**: Creative Commons Attribution 4.0 International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
 - **Changes**: Excerpted into two MP3 cues. The first is used for cannon hits and the second for cannon destruction.
+
+---
+
+## 23. Title Screen Perspective Hero Artwork
+
+- **Asset Type**: Title screen 3/4 side-perspective hero illustration
+- **Files**:
+  - `public/assets/img/ui/title/hero-perspective.png`
+- **Author / Tool**: AI-generated using Google Antigravity / Gemini image generation, based on **Treasure Hunters** sprites by **Pixel Frog** (https://pixelfrog-assets.itch.io/treasure-hunters)
+- **License**: CC0 1.0 Universal (base *Treasure Hunters* reference sprites); AI-generated output used under Google Terms of Service
+- **Changes**: Generated from `player-avatar.png` and `sword/idle/0.png` references, with exterior and enclosed white background pockets keyed to transparent PNG and nearest-neighbor scaled to `512 × 512`.

@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 
-const TITLE_AVATAR_KEY = 'title-player-avatar';
+const TITLE_HERO_KEY = 'title-hero-perspective';
 const TITLE_NEXT_KEY = 'title-next';
 const TITLE_NEXT_PRESSED_KEY = 'title-next-pressed';
 const TITLE_CLICK_SOUND = 'settings-click';
@@ -32,15 +32,25 @@ export class TitleScene extends Phaser.Scene {
       .container(centerX, entranceY)
       .setDepth(1)
       .setAlpha(0);
-    const avatar = this.add
-      .image(-22, -6, TITLE_AVATAR_KEY)
-      .setDisplaySize(512, 320);
+    const hero = this.add
+      .image(-70, -10, TITLE_HERO_KEY)
+      .setDisplaySize(360, 360);
     const nextButton = this.add
-      .image(63, 79, TITLE_NEXT_KEY)
-      .setDisplaySize(192, 192);
+      .image(172, 65, TITLE_NEXT_KEY)
+      .setDisplaySize(224, 224);
     const nextButtonScaleX = nextButton.scaleX;
     const nextButtonScaleY = nextButton.scaleY;
-    titleGroup.add([avatar, nextButton]);
+    const floatGroup = this.add.container(0, 0, [hero, nextButton]);
+    titleGroup.add(floatGroup);
+
+    this.tweens.add({
+      targets: floatGroup,
+      y: -6,
+      duration: 1800,
+      ease: 'Sine.InOut',
+      yoyo: true,
+      repeat: -1,
+    });
 
     let isStarting = false;
     const startTitleExit = () => {
