@@ -14,11 +14,11 @@ import {
 import type { IrisFocus } from './IrisTransition';
 import { shouldShowTouchControls } from './TouchControlsVisibility';
 import {
+  getTouchControlButtonSize,
   getZoomHintVisibility,
   MOBILE_ZOOM_HINT_KEYCAP_FRAMES,
   TOUCH_CONTROL_BUTTON_GAP,
   TOUCH_CONTROL_BUTTON_MARGIN,
-  TOUCH_CONTROL_BUTTON_SIZE_CSS,
 } from './ZoomHintLayout';
 
 export type TouchControlActions = {
@@ -467,7 +467,7 @@ export class TouchControls {
     const zoom = this.scene.cameras.main.zoom;
     const buttonSize =
       canvasWidth > 0
-        ? (TOUCH_CONTROL_BUTTON_SIZE_CSS * width) / canvasWidth
+        ? getTouchControlButtonSize(width, height, canvasWidth)
         : BUTTON_WIDTH;
     const gap = TOUCH_CONTROL_BUTTON_GAP;
     const bottom = height - TOUCH_CONTROL_BUTTON_MARGIN - buttonSize;

@@ -3,9 +3,9 @@ import {
   SETTINGS_BUTTON_MARGIN_CSS,
 } from './SettingsUI.ts';
 import {
+  getTouchControlButtonSize,
   TOUCH_CONTROL_BUTTON_GAP,
   TOUCH_CONTROL_BUTTON_MARGIN,
-  TOUCH_CONTROL_BUTTON_SIZE_CSS,
 } from './ZoomHintLayout.ts';
 
 export type ActionPromptScreenPlacement = {
@@ -74,10 +74,11 @@ export const getActionPromptScreenPlacement = (
     return { x: defaultX, top: defaultTop };
   }
 
-  const buttonSize =
-    canvasWidth > 0
-      ? (TOUCH_CONTROL_BUTTON_SIZE_CSS * sceneWidth) / canvasWidth
-      : TOUCH_CONTROL_BUTTON_SIZE_CSS;
+  const buttonSize = getTouchControlButtonSize(
+    sceneWidth,
+    sceneHeight,
+    canvasWidth
+  );
   const buttonRowTop =
     sceneHeight -
     TOUCH_CONTROL_BUTTON_MARGIN -

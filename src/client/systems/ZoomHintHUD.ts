@@ -3,10 +3,10 @@ import { RENDER_DEPTH } from '../../shared/constants';
 import { getActionPromptKeycapFrame } from './ActionPromptHUD';
 import { getActionPromptScale } from './ActionPromptLayout';
 import {
+  getTouchControlButtonSize,
   getTouchZoomHintPlacement,
   getZoomHintVisibility,
   MOBILE_ZOOM_HINT_KEYCAP_FRAMES,
-  TOUCH_CONTROL_BUTTON_SIZE_CSS,
 } from './ZoomHintLayout';
 
 export type ZoomHintInputMode = 'keyboard' | 'touch';
@@ -277,10 +277,11 @@ export class ZoomHintHUD {
       ...(showZoomIn && this.zoomInGroup ? [this.zoomInGroup] : []),
       ...(showZoomOut && this.zoomOutGroup ? [this.zoomOutGroup] : []),
     ];
-    const touchButtonSize =
-      canvasWidth > 0
-        ? (TOUCH_CONTROL_BUTTON_SIZE_CSS * width) / canvasWidth
-        : TOUCH_CONTROL_BUTTON_SIZE_CSS;
+    const touchButtonSize = getTouchControlButtonSize(
+      width,
+      height,
+      canvasWidth
+    );
     const baseGap = HINT_GAP_CSS * this.unitScale;
     const baseVerticalGap = Math.round((HINT_GAP_CSS * 0.5) * this.unitScale);
     const groupWidths = visibleGroups.map((group) => group.width);

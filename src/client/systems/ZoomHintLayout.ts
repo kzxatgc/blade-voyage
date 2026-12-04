@@ -12,9 +12,66 @@ export const MOBILE_ZOOM_HINT_KEYCAP_FRAMES: Readonly<
   zoomOut: 43,
 };
 
-export const TOUCH_CONTROL_BUTTON_SIZE_CSS = 64;
+export const TOUCH_CONTROL_BUTTON_MIN_SIZE_CSS = 64;
+export const TOUCH_CONTROL_BUTTON_MAX_SIZE_CSS = 128;
+export const TOUCH_CONTROL_BUTTON_SIZE_CSS = TOUCH_CONTROL_BUTTON_MAX_SIZE_CSS;
+export const TOUCH_CONTROL_BUTTON_SCALE_BREAKPOINT_CSS = 960;
 export const TOUCH_CONTROL_BUTTON_MARGIN = 24;
 export const TOUCH_CONTROL_BUTTON_GAP = 12;
+
+const DEFAULT_TOUCH_SCENE_WIDTH = 1280;
+const DEFAULT_TOUCH_SCENE_HEIGHT = 680;
+const TOUCH_CONTROL_MIN_HINT_GAP_WIDTH = 180;
+const TOUCH_CONTROL_TOP_CLEARANCE = 140;
+
+export function getTouchControlButtonSize(
+  sceneWidth: number,
+  sceneHeight: number,
+  canvasWidth: number
+): number {
+  const safeSceneWidth =
+    Number.isFinite(sceneWidth) && sceneWidth > 0
+      ? sceneWidth
+      : DEFAULT_TOUCH_SCENE_WIDTH;
+  const safeSceneHeight =
+    Number.isFinite(sceneHeight) && sceneHeight > 0
+      ? sceneHeight
+      : DEFAULT_TOUCH_SCENE_HEIGHT;
+  const safeCanvasWidth =
+    Number.isFinite(canvasWidth) && canvasWidth > 0
+      ? canvasWidth
+      : safeSceneWidth;
+
+  const responsiveCssSize = Math.max(
+    TOUCH_CONTROL_BUTTON_MIN_SIZE_CSS,
+    Math.min(
+      TOUCH_CONTROL_BUTTON_MAX_SIZE_CSS,
+      (safeCanvasWidth / TOUCH_CONTROL_BUTTON_SCALE_BREAKPOINT_CSS) *
+        TOUCH_CONTROL_BUTTON_MAX_SIZE_CSS
+    )
+  );
+  const targetSceneSize =
+    (responsiveCssSize * safeSceneWidth) / safeCanvasWidth;
+
+  const maxSceneSizeByWidth = Math.max(
+    0,
+    (safeSceneWidth -
+      TOUCH_CONTROL_BUTTON_MARGIN * 2 -
+      TOUCH_CONTROL_BUTTON_GAP * 4 -
+      TOUCH_CONTROL_MIN_HINT_GAP_WIDTH) /
+      4
+  );
+  const maxSceneSizeByHeight = Math.max(
+    0,
+    (safeSceneHeight -
+      TOUCH_CONTROL_BUTTON_MARGIN -
+      TOUCH_CONTROL_BUTTON_GAP -
+      TOUCH_CONTROL_TOP_CLEARANCE) /
+      2
+  );
+
+  return Math.min(targetSceneSize, maxSceneSizeByWidth, maxSceneSizeByHeight);
+}
 
 const MIN_ZOOM = Math.min(...ZOOM_LEVELS);
 const MAX_ZOOM = Math.max(...ZOOM_LEVELS);
